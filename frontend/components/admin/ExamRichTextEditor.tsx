@@ -27,8 +27,15 @@ export default function ExamRichTextEditor({
   placeholder = "Write your content...",
 }: Props) {
   const editor = useEditor({
-    extensions: [StarterKit, Link.configure({ openOnClick: false })],
-    content: value,
+    extensions: [
+      StarterKit.configure({
+        link: false,
+      }),
+      Link.configure({
+        openOnClick: false,
+      }),
+    ],
+    content: value || "",
     immediatelyRender: false,
     editorProps: {
       attributes: {
@@ -37,25 +44,39 @@ export default function ExamRichTextEditor({
         "data-placeholder": placeholder,
       },
     },
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      onChange(editor.getHTML());
+    },
   });
 
   useEffect(() => {
     if (editor && editor.getHTML() !== value) {
-      editor.commands.setContent(value || "", false);
+      editor.commands.setContent(value || "", {
+        emitUpdate: false,
+      });
     }
   }, [editor, value]);
 
   const addLink = () => {
     if (!editor) return;
+
     const current = editor.getAttributes("link").href || "";
     const url = window.prompt("Enter a link URL", current);
+
     if (url === null) return;
-    if (!url.trim()) return editor.chain().focus().unsetLink().run();
+
+    if (!url.trim()) {
+      editor.chain().focus().unsetLink().run();
+      return;
+    }
+
     try {
       const parsed = new URL(url.trim());
-      if (!["https:", "http:"].includes(parsed.protocol))
+
+      if (!["https:", "http:"].includes(parsed.protocol)) {
         throw new Error("Invalid link");
+      }
+
       editor
         .chain()
         .focus()
@@ -129,12 +150,18 @@ export default function ExamRichTextEditor({
             aria-label={name}
             aria-pressed={!!active}
             onClick={run}
-            className={`flex h-8 w-8 items-center justify-center rounded-md transition ${active ? "bg-indigo-100 text-indigo-700" : "text-slate-600 hover:bg-slate-200"}`}
+            disabled={!editor}
+            className={`flex h-8 w-8 items-center justify-center rounded-md transition ${
+              active
+                ? "bg-indigo-100 text-indigo-700"
+                : "text-slate-600 hover:bg-slate-200"
+            }`}
           >
             <Icon size={16} />
           </button>
         ))}
       </div>
+
       <EditorContent editor={editor} />
     </div>
   );

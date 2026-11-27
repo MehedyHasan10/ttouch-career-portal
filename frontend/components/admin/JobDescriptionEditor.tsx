@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect } from "react";
@@ -32,7 +33,9 @@ export default function JobDescriptionEditor({
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit,
+      StarterKit.configure({
+        link: false,
+      }),
       Link.configure({
         openOnClick: false,
         autolink: true,
@@ -52,23 +55,32 @@ export default function JobDescriptionEditor({
         "aria-label": "Job description rich text editor",
       },
     },
-    onUpdate: ({ editor }) => onChange(editor.getHTML()),
+    onUpdate: ({ editor }) => {
+      onChange(editor.getHTML());
+    },
   });
 
   useEffect(() => {
     if (!editor) return;
+
     const html = value || "<p></p>";
-    if (editor.getHTML() !== html) editor.commands.setContent(html, false);
+
+    if (editor.getHTML() !== html) {
+      editor.commands.setContent(html, {
+        emitUpdate: false,
+      });
+    }
   }, [editor, value]);
 
   useEffect(() => {
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
 
-  if (!editor)
+  if (!editor) {
     return (
       <div className="min-h-[260px] animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
     );
+  }
 
   const tools = [
     {
@@ -87,31 +99,36 @@ export default function JobDescriptionEditor({
       label: "Heading 2",
       Icon: Heading2,
       active: editor.isActive("heading", { level: 2 }),
-      run: () => editor.chain().focus().toggleHeading({ level: 2 }).run(),
+      run: () =>
+        editor.chain().focus().toggleHeading({ level: 2 }).run(),
     },
     {
       label: "Heading 3",
       Icon: Heading3,
       active: editor.isActive("heading", { level: 3 }),
-      run: () => editor.chain().focus().toggleHeading({ level: 3 }).run(),
+      run: () =>
+        editor.chain().focus().toggleHeading({ level: 3 }).run(),
     },
     {
       label: "Bullet list",
       Icon: List,
       active: editor.isActive("bulletList"),
-      run: () => editor.chain().focus().toggleBulletList().run(),
+      run: () =>
+        editor.chain().focus().toggleBulletList().run(),
     },
     {
       label: "Numbered list",
       Icon: ListOrdered,
       active: editor.isActive("orderedList"),
-      run: () => editor.chain().focus().toggleOrderedList().run(),
+      run: () =>
+        editor.chain().focus().toggleOrderedList().run(),
     },
     {
       label: "Remove formatting",
       Icon: RemoveFormatting,
       active: false,
-      run: () => editor.chain().focus().unsetAllMarks().clearNodes().run(),
+      run: () =>
+        editor.chain().focus().unsetAllMarks().clearNodes().run(),
     },
     {
       label: "Undo",
@@ -128,21 +145,33 @@ export default function JobDescriptionEditor({
   ];
 
   function addLink() {
-    const existing = editor.getAttributes("link").href as string | undefined;
+    if (!editor || disabled) return;
+
+    const existing = editor.getAttributes("link").href as
+      | string
+      | undefined;
+
     const url = window.prompt(
       "Enter link (https://...)",
       existing || "https://",
     );
+
     if (url === null) return;
+
     const trimmed = url.trim();
+
     if (!trimmed) {
       editor.chain().focus().unsetLink().run();
       return;
     }
+
     try {
       const parsed = new URL(trimmed);
-      if (!["http:", "https:"].includes(parsed.protocol))
+
+      if (!["http:", "https:"].includes(parsed.protocol)) {
         throw new Error("Invalid link");
+      }
+
       editor
         .chain()
         .focus()
@@ -150,7 +179,9 @@ export default function JobDescriptionEditor({
         .setLink({ href: parsed.toString() })
         .run();
     } catch {
-      window.alert("Please enter a valid http:// or https:// link.");
+      window.alert(
+        "Please enter a valid http:// or https:// link.",
+      );
     }
   }
 
@@ -170,33 +201,44 @@ export default function JobDescriptionEditor({
             aria-pressed={active}
             disabled={disabled}
             onClick={run}
-            className={`rounded-lg p-2 transition disabled:opacity-40 ${active ? "bg-indigo-100 text-indigo-700" : "text-slate-600 hover:bg-white hover:text-indigo-700"}`}
+            className={`rounded-lg p-2 transition disabled:opacity-40 ${
+              active
+                ? "bg-indigo-100 text-indigo-700"
+                : "text-slate-600 hover:bg-white hover:text-indigo-700"
+            }`}
           >
             <Icon size={17} />
           </button>
         ))}
+
         <span className="mx-1 h-6 w-px bg-slate-200" />
+
         <button
           type="button"
           title="Add link"
           aria-label="Add link"
           disabled={disabled}
           onClick={addLink}
-          className="rounded-lg p-2 text-slate-600 hover:bg-white"
+          className="rounded-lg p-2 text-slate-600 hover:bg-white disabled:opacity-40"
         >
           <Link2 size={17} />
         </button>
+
         <button
           type="button"
           title="Remove link"
           aria-label="Remove link"
           disabled={disabled}
-          onClick={() => editor.chain().focus().unsetLink().run()}
-          className="rounded-lg p-2 text-slate-600 hover:bg-white"
+          onClick={() =>
+            editor.chain().focus().unsetLink().run()
+          }
+          className="rounded-lg p-2 text-slate-600 hover:bg-white disabled:opacity-40"
         >
           <Unlink size={17} />
         </button>
+
         <span className="mx-1 h-6 w-px bg-slate-200" />
+
         {tools.slice(6).map(({ label, Icon, run }) => (
           <button
             key={label}
@@ -211,7 +253,9 @@ export default function JobDescriptionEditor({
           </button>
         ))}
       </div>
+
       <EditorContent editor={editor} />
+
       <div className="border-t border-slate-100 px-4 py-2 text-xs text-slate-400">
         Format responsibilities, qualifications, and benefits. Links must use
         HTTPS or HTTP.
