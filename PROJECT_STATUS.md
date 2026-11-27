@@ -1,0 +1,7 @@
+# Implementation status — TTouch Career Portal Extended
+
+Implemented in source: candidate and admin job/application flows; account/password reset; PDF/DOCX upload and text extraction; candidate-reviewed CV autofill; talent pool; timed MCQ/descriptive exams; periodic autosave; activity logging and copy/context-menu deterrence; AI descriptive-answer grading suggestions via configured OpenAI API; human score approval; internal gRPC health and candidate-summary service; email invitations; responsive Next.js UI and toast notifications.
+
+IMPORTANT: This code has not been verified in a running deployment. It is not a production security certification. Browser screenshot/snipping prevention is impossible to guarantee. AI marks are not final until human review. Legacy binary DOC files are not parsed (convert to DOCX/PDF). PDF extraction requires text-based PDF; scanned documents need an OCR provider. The gRPC service is optional, local-only by default, and demonstrates internal service transport; it is NOT a complete independently deployed microservice architecture.
+
+Production hardening still needed: real object storage and malware scanning, email queues/retries, CSRF protection, token/session rotation, audit logs, migration review, consent retention/deletion policies, SSO/2FA, observability, load/security testing, gRPC mTLS/auth for remote deployment, and external AI privacy review. Never expose gRPC insecurely to the internet.

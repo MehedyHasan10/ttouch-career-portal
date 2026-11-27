@@ -1,0 +1,10 @@
+syntax = "proto3";
+package ttouch;
+service RecruitmentInternal {
+ rpc Health (HealthRequest) returns (HealthReply);
+ rpc CandidateSummary (CandidateRequest) returns (CandidateReply);
+}
+message HealthRequest {}
+message HealthReply { bool ok = 1; string service = 2; }
+message CandidateRequest { string user_id = 1; }
+message CandidateReply { string user_id = 1; int32 application_count = 2; int32 resume_count = 3; }
