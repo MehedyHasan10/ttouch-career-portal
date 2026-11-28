@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
+import { sendPhoto, teamPhotoPath } from "../core/photos.js";
 
 const router = Router();
 
@@ -35,11 +36,37 @@ const updateSchema = z
 router.get(
   "/api/team",
   wrap(async (_req, res) => {
-    const members = await db.teamMember.findMany({
-      include: { department: true },
-      orderBy: { order: "asc" },
+    // Photos are linked, not embedded; see core/photos.ts.
+    const [members, withPhoto] = await Promise.all([
+      db.teamMember.findMany({
+        select: {
+          id: true,
+          name: true,
+          designation: true,
+          bio: true,
+          departmentId: true,
+          department: true,
+          order: true,
+        },
+        orderBy: { order: "asc" },
+      }),
+      db.teamMember.findMany({ where: { imageUrl: { not: null } }, select: { id: true } }),
+    ]);
+    const photoIds = new Set(withPhoto.map((m) => m.id));
+    res.json(
+      members.map((m) => ({ ...m, imageUrl: photoIds.has(m.id) ? teamPhotoPath(m.id) : null })),
+    );
+  }),
+);
+
+router.get(
+  "/api/team/:id/photo",
+  wrap(async (req, res) => {
+    const member = await db.teamMember.findUnique({
+      where: { id: String(req.params.id) },
+      select: { imageUrl: true },
     });
-    res.json(members);
+    sendPhoto(req, res, member?.imageUrl);
   }),
 );
 

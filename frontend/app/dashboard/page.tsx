@@ -17,7 +17,7 @@ import {
   Sparkles,
   UserRound,
 } from "lucide-react";
-import { request } from "@/lib/api";
+import { request, mediaUrl } from "@/lib/api";
 import { MAX_CVS } from "@/lib/candidateFields";
 import { parseSkills } from "@/components/SkillsInput";
 import CvPreviewModal, { type PreviewableResume } from "@/components/CvPreviewModal";
@@ -181,7 +181,7 @@ export default function Dashboard() {
                 <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 ring-4 ring-indigo-50">
                   {user.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.imageUrl} alt={user.name} className="h-full w-full object-cover" />
+                    <img src={mediaUrl(user.imageUrl)} alt={user.name} className="h-full w-full object-cover" />
                   ) : (
                     <UserRound size={40} />
                   )}

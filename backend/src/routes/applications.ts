@@ -21,6 +21,7 @@ import {
   jwt,
 } from "../core/shared.js";
 import { formatShift, readShifts } from "../core/shifts.js";
+import { linkUserPhotos } from "../core/photos.js";
 import {
   skillList,
   lastDegree,
@@ -174,11 +175,11 @@ router.get(
 
   roles("ADMIN", "HR", "REVIEWER"),
 
-  wrap(async (_req, res) =>
-    res.json(
-      await db.application.findMany({
+  wrap(async (_req, res) => {
+    const applications = await db.application.findMany({
         include: {
           user: {
+            // Not imageUrl: photos are linked below rather than embedded.
             select: {
               id: true,
 
@@ -189,8 +190,6 @@ router.get(
               phone: true,
 
               headline: true,
-
-              imageUrl: true,
             },
           },
 
@@ -218,9 +217,12 @@ router.get(
         orderBy: {
           createdAt: "desc",
         },
-      }),
-    ),
-  ),
+      });
+
+    const users = await linkUserPhotos(applications.map((a) => a.user));
+
+    res.json(applications.map((a, i) => ({ ...a, user: users[i] })));
+  }),
 );
 
 router.patch(

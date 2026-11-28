@@ -10,6 +10,8 @@ import cors from "cors";
 
 import helmet from "helmet";
 
+import compression from "compression";
+
 import cookieParser from "cookie-parser";
 
 import rateLimit from "express-rate-limit";
@@ -34,6 +36,8 @@ import { z, ZodError } from "zod";
 
 import { describeDevice } from "./device.js";
 
+import { userPhotoPath } from "./photoLinks.js";
+
 // Installs readable default validation messages for every schema.
 import "./validation.js";
 
@@ -56,6 +60,9 @@ const trustProxy = process.env.TRUST_PROXY || "loopback";
 app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
 app.use(helmet());
+
+// Gzip responses; the admin lists are large, repetitive JSON.
+app.use(compression());
 
 app.use(
   cors({
@@ -375,7 +382,8 @@ const publicUser = (u: any) => ({
 
   role: u.role,
 
-  imageUrl: u.imageUrl,
+  // A link rather than the Base64 photo: /auth/me runs on every page change.
+  imageUrl: u.imageUrl ? userPhotoPath(u.id) : null,
 });
 
 async function mail(to: string, subject: string, text: string) {

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { API, patch } from "@/lib/api";
+import { API, patch, mediaUrl } from "@/lib/api";
 
 import { useAdminData } from "@/components/admin/useAdminData";
 
@@ -555,7 +555,7 @@ export default function Page() {
                             <button
                               type="button"
                               onClick={() =>
-                                setPhoto({ src: app.user.imageUrl, name })
+                                setPhoto({ src: mediaUrl(app.user.imageUrl), name })
                               }
                               title={`View photo of ${name}`}
                               aria-label={`View photo of ${name}`}
@@ -563,7 +563,7 @@ export default function Page() {
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={app.user.imageUrl}
+                                src={mediaUrl(app.user.imageUrl)}
                                 alt=""
                                 className="h-full w-full object-cover"
                               />
@@ -586,8 +586,8 @@ export default function Page() {
                         </div>
                       </td>
 
-                      <td className="px-5 py-4">
-                        <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
+                      <td className="whitespace-nowrap px-5 py-4">
+                        <span className="whitespace-nowrap rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
                           {departmentName(app)}
                         </span>
                       </td>
@@ -604,14 +604,14 @@ export default function Page() {
                         <Status value={app.status || "APPLIED"} />
                       </td>
 
-                      <td className="px-5 py-4">
+                      <td className="whitespace-nowrap px-5 py-4">
                         {resumeId ? (
                           <button
                             type="button"
                             onClick={() => void openPreview(resumeId, name)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
                           >
-                            <Eye size={15} /> Preview CV
+                            <Eye size={15} className="shrink-0" /> Preview CV
                           </button>
                         ) : (
                           <span className="text-xs text-slate-400">No CV</span>

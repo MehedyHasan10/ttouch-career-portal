@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { ApiError, request, post } from "@/lib/api";
+import { ApiError, request, post, mediaUrl } from "@/lib/api";
 import toast from "react-hot-toast";
 import {
   BriefcaseBusiness,
@@ -632,7 +632,7 @@ export default function JobDetails() {
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-slate-500">
                   {user.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
+                    <img src={mediaUrl(user.imageUrl)} alt="" className="h-full w-full object-cover" />
                   ) : (
                     <UserRound size={20} />
                   )}

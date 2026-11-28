@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { Status, type Item } from "@/components/admin/ui";
 import ImageLightbox from "@/components/admin/ImageLightbox";
+import { mediaUrl } from "@/lib/api";
 
 function Row({ icon, label, children }: { icon: ReactNode; label: string; children: ReactNode }) {
   return (
@@ -99,7 +100,7 @@ export default function ApplicationDetailsModal({
                 className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl ring-4 ring-indigo-50 transition hover:ring-indigo-200"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={user.imageUrl} alt={name} className="h-full w-full object-cover" />
+                <img src={mediaUrl(user.imageUrl)} alt={name} className="h-full w-full object-cover" />
               </button>
             ) : (
               <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
@@ -190,7 +191,7 @@ export default function ApplicationDetailsModal({
       </div>
 
       {zoom && user.imageUrl && (
-        <ImageLightbox src={user.imageUrl} alt={name} onClose={() => setZoom(false)} />
+        <ImageLightbox src={mediaUrl(user.imageUrl)} alt={name} onClose={() => setZoom(false)} />
       )}
     </div>,
     document.body,

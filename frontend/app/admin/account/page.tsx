@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { UserRound } from "lucide-react";
-import { request } from "@/lib/api";
+import { request, mediaUrl } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Panel } from "@/components/admin/ui";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
@@ -38,7 +38,7 @@ export default function AdminAccount() {
           <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">
             {user.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
+              <img src={mediaUrl(user.imageUrl)} alt="" className="h-full w-full object-cover" />
             ) : (
               user.name?.trim().charAt(0).toUpperCase() || <UserRound size={24} />
             )}

@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useSession } from "@/lib/session";
+import { mediaUrl } from "@/lib/api";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -161,7 +162,7 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
             <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400">
               {user.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
+                <img src={mediaUrl(user.imageUrl)} alt="" className="h-full w-full object-cover" />
               ) : (
                 <UserRound size={18} />
               )}

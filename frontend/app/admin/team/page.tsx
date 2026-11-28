@@ -24,7 +24,7 @@ import {
   Trash2,
   Check,
 } from "lucide-react";
-import { API, post } from "@/lib/api";
+import { API, post, mediaUrl } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
 import AdminGate from "@/components/admin/AdminGate";
 
@@ -206,7 +206,8 @@ export default function Page() {
         name: editName.trim(),
         designation: editDesignation.trim(),
         bio: editBio.trim(),
-        imageUrl: editImage || null,
+        // The list holds a link to the current photo; send only a new or removed one.
+        ...(editImage !== (editing.imageUrl || "") ? { imageUrl: editImage || null } : {}),
       });
       toast.success("Team member updated");
       setEditing(null);
@@ -435,7 +436,7 @@ export default function Page() {
                       <div className="flex items-center gap-3">
                         {member.imageUrl ? (
                           <img
-                            src={member.imageUrl}
+                            src={mediaUrl(member.imageUrl)}
                             alt={member.name}
                             className="h-12 w-12 shrink-0 rounded-xl object-cover"
                             onError={(event) => {
@@ -565,7 +566,7 @@ export default function Page() {
             <div className="flex flex-wrap items-center gap-4">
               {editImage ? (
                 <img
-                  src={editImage}
+                  src={mediaUrl(editImage)}
                   alt="Current profile"
                   className="h-24 w-24 rounded-xl object-cover"
                 />

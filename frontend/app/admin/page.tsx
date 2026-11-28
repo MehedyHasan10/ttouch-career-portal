@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -8,7 +8,6 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
-  FileText,
   RefreshCw,
   TrendingUp,
   UserRoundCheck,
@@ -16,11 +15,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { patch } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
-import { useAction } from "@/components/admin/useAction";
 import AdminGate from "@/components/admin/AdminGate";
-import ApplicationsTable from "@/components/admin/ApplicationsTable";
 
 type Application = {
   id: string;
@@ -112,7 +108,6 @@ export default function Page() {
     "pool",
     "attempts",
   ]);
-  const action = useAction(refresh);
 
   const applications = (data.applications ?? []) as Application[];
   const jobs = (data.jobs ?? []) as Job[];
@@ -162,16 +157,6 @@ export default function Page() {
       iconBg: "bg-violet-50",
     },
   ];
-
-  const recentApplications = useMemo(() => {
-    return [...applications]
-      .sort((a, b) => {
-        const aTime = a.createdAt ? Date.parse(a.createdAt) : 0;
-        const bTime = b.createdAt ? Date.parse(b.createdAt) : 0;
-        return (Number.isFinite(bTime) ? bTime : 0) - (Number.isFinite(aTime) ? aTime : 0);
-      })
-      .slice(0, 6);
-  }, [data.applications]);
 
   const pipeline = PIPELINE.map((item) => ({
     ...item,
@@ -279,32 +264,6 @@ export default function Page() {
                 <strong className="text-2xl text-slate-900">{hired}</strong>
               </Link>
             </div>
-          </div>
-        </section>
-
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-          <SectionHeading
-            eyebrow="Candidate management"
-            title="Recent applications"
-            description="Latest candidates in your recruitment pipeline"
-            action={
-              <Link href="/admin/applications" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:text-indigo-700">
-                <FileText className="h-4 w-4" />
-                View all
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            }
-          />
-          <div className="overflow-x-auto p-4 sm:p-6">
-            <ApplicationsTable
-              apps={recentApplications}
-              onChange={(id, status) =>
-                void action(
-                  () => patch(`/admin/applications/${id}`, { status }),
-                  "Application updated"
-                )
-              }
-            />
           </div>
         </section>
       </div>

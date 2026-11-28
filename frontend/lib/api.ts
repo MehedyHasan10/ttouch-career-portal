@@ -62,3 +62,9 @@ export const post = <T = any>(url: string, body: any) =>
   request<T>(url, { method: "POST", body: JSON.stringify(body) });
 export const patch = <T = any>(url: string, body: any) =>
   request<T>(url, { method: "PATCH", body: JSON.stringify(body) });
+
+/**
+ * Resolves an image source from the API: photo links ("/api/...") point at the
+ * API server; data URLs and absolute URLs are returned unchanged.
+ */
+export const mediaUrl = (src: string) => (src.startsWith("/api/") ? `${API}${src}` : src);

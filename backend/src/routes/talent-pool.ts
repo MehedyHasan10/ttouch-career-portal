@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
 import { skillList, lastDegree, passingYear, phone } from "../core/candidate.js";
+import { usersWithPhotos, userPhotoPath } from "../core/photos.js";
 
 const router = Router();
 
@@ -125,7 +126,6 @@ router.get(
             skills: true,
             lastDegree: true,
             passingYear: true,
-            imageUrl: true,
             resumes: {
               select: {
                 id: true,
@@ -142,6 +142,8 @@ router.get(
       },
       orderBy: { syncedAt: "desc" },
     });
+
+    const withPhoto = await usersWithPhotos(members.map((m) => m.userId));
 
     res.json(
       members
@@ -167,7 +169,10 @@ router.get(
             passingYear: member.passingYear,
             coverLetter: member.coverLetter,
             submittedResumeId: member.resumeId,
-            user,
+            user: {
+              ...user,
+              imageUrl: withPhoto.has(user.id) ? userPhotoPath(user.id) : null,
+            },
             resumes: [primary, ...resumes.filter((r) => r.id !== primary.id)],
           };
         }),

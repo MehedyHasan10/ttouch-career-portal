@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { Role } from "@prisma/client";
 import { db, auth, roles, wrap, revokeSessions, z, bcrypt } from "../core/shared.js";
+import { sendPhoto } from "../core/photos.js";
 
 const router = Router();
 
@@ -36,6 +37,24 @@ const sessionSelect = {
   createdAt: true,
   lastSeenAt: true,
 } as const;
+
+// A user's profile photo, for staff and for the user themselves.
+router.get(
+  "/api/users/:id/photo",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const id = String(req.params.id);
+
+    if (req.user!.id !== id && !STAFF_ROLES.includes(req.user!.role as (typeof STAFF_ROLES)[number]))
+      return res.status(403).json({ message: "Permission denied" });
+
+    const user = await db.user.findUnique({ where: { id }, select: { imageUrl: true } });
+
+    sendPhoto(req, res, user?.imageUrl);
+  }),
+);
 
 /** Rejects changes that would leave no active administrator. */
 async function keepsAnAdmin(userId: string) {

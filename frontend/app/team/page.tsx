@@ -11,7 +11,7 @@ import {
   UserRound,
   AlertCircle,
 } from "lucide-react";
-import { request } from "@/lib/api";
+import { request, mediaUrl } from "@/lib/api";
 
 type TeamMember = {
   id: string;
@@ -227,7 +227,7 @@ export default function Team() {
                 <div className="relative mb-5">
                   {member.imageUrl ? (
                     <img
-                      src={member.imageUrl}
+                      src={mediaUrl(member.imageUrl)}
                       alt={member.name}
                       loading="lazy"
                       className="h-28 w-28 rounded-full border-4 border-indigo-50 object-cover shadow-sm"

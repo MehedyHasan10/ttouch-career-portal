@@ -269,7 +269,7 @@ export default function Page() {
                 <tr>
                   <th className="px-6 py-4 text-left">Candidate</th>
                   <th className="px-6 py-4 text-left">Department</th>
-                  <th className="px-6 py-4 text-left">CVs</th>
+                  <th className="px-6 py-4 text-left">CV Preview</th>
                   <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
               </thead>
@@ -296,37 +296,23 @@ export default function Page() {
                         {cv.departmentNames.map((name) => (
                           <span
                             key={name}
-                            className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
+                            className="whitespace-nowrap rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
                           >
                             {name}
                           </span>
                         ))}
                       </div>
                     </td>
-                    <td className="px-6 py-4">
-                      <ul className="space-y-1">
-                        {(cv.resumes || []).map((resume) => (
-                          <li key={resume.id}>
-                            <button
-                              type="button"
-                              onClick={() => setPreview(resume)}
-                              title={`Preview ${resume.originalName}`}
-                              className="flex w-full items-center gap-2 text-left text-slate-700 hover:text-indigo-700"
-                            >
-                              <FileText
-                                size={16}
-                                className="shrink-0 text-indigo-600"
-                              />
-                              <span className="truncate">{resume.originalName}</span>
-                              {resume.isDefault && (
-                                <span className="shrink-0 rounded bg-emerald-50 px-1.5 text-[10px] font-semibold text-emerald-700">
-                                  Default
-                                </span>
-                              )}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                    <td className="whitespace-nowrap px-6 py-4">
+                      {/* The CV submitted to the talent pool (the row itself is CV-shaped). */}
+                      <button
+                        type="button"
+                        onClick={() => setPreview(cv as PreviewableResume)}
+                        title={cv.originalName ? `Preview ${cv.originalName}` : "Preview CV"}
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                      >
+                        <Eye size={15} className="shrink-0" /> Preview CV
+                      </button>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center justify-center gap-2">

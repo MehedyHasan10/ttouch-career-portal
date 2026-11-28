@@ -372,17 +372,21 @@ export default function Page() {
 
                             setEditName(d.name);
                           }}
-                          className="inline-flex min-w-[86px] items-center justify-center gap-2 rounded-lg bg-indigo-700 px-3 py-2.5 font-semibold text-white transition hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+                          title="Edit department"
+                          aria-label={`Edit ${d.name}`}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
                         >
-                          <Pencil size={15} /> Edit
+                          <Pencil size={17} />
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setDeleting(d)}
-                          className="inline-flex min-w-[94px] items-center justify-center gap-2 rounded-lg bg-rose-600 px-3 py-2.5 font-semibold text-white transition hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
+                          title="Delete department"
+                          aria-label={`Delete ${d.name}`}
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 transition hover:bg-rose-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-600"
                         >
-                          <Trash2 size={15} /> Delete
+                          <Trash2 size={17} />
                         </button>
                       </div>
                     </td>

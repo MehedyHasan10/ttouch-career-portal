@@ -37,12 +37,19 @@ export function useAdminData(keys: DataKey[]) {
   }, [keySignature]);
   useEffect(() => {
     let mounted = true;
+    // Load the lists alongside the session check instead of after it; their
+    // result only matters (and errors are only shown) for staff.
+    const lists = refresh().then(
+      () => null,
+      (error: unknown) => error,
+    );
     request<{ user: Item }>("/auth/me")
       .then(async (response) => {
         if (!mounted) return;
         setUser(response.user);
-        if (["ADMIN", "HR", "REVIEWER"].includes(response.user?.role))
-          await refresh();
+        const listError = await lists;
+        if (mounted && listError && ["ADMIN", "HR", "REVIEWER"].includes(response.user?.role))
+          toast.error(listError instanceof Error ? listError.message : "Unable to load data");
       })
       .catch((error) => {
         if (mounted) toast.error(error.message || "Authentication failed");

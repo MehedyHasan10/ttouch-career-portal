@@ -19,7 +19,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { ApiError, post, request } from "@/lib/api";
+import { ApiError, post, request, mediaUrl } from "@/lib/api";
 import {
   MAX_CVS,
   PASSING_YEARS,
@@ -432,7 +432,7 @@ export default function TalentPool() {
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-slate-200 text-slate-500">
                     {user.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={user.imageUrl} alt="" className="h-full w-full object-cover" />
+                      <img src={mediaUrl(user.imageUrl)} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <UserRound size={20} />
                     )}
