@@ -172,7 +172,10 @@ const setSession = (
   res.cookie(
     "ttouch_token",
 
-    jwt.sign(user, SECRET!, {
+    // Sign only what `auth` reads. Callers pass the full DB row, and signing
+    // that leaked the password hash and (with Base64 photos) produced cookies
+    // too large for nginx, which answered logins with 502 Bad Gateway.
+    jwt.sign({ id: user.id, role: user.role }, SECRET!, {
       expiresIn: "7d",
     }),
 
