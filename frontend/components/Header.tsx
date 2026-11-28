@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LogOut, Menu, X } from "lucide-react";
+import { BadgeCheck, LogOut, Menu, X } from "lucide-react";
 import { useSession } from "@/lib/session";
 
 const PUBLIC_LINKS = [
@@ -12,6 +12,28 @@ const PUBLIC_LINKS = [
 ];
 
 const STAFF_ROLES = ["ADMIN", "HR", "REVIEWER"];
+
+// External employee verification portal.
+const VERIFICATION_URL = "https://employee.ttouch.clothing/";
+
+function VerificationLink({ className, labelClassName }: { className: string; labelClassName?: string }) {
+  return (
+    <a
+      href={VERIFICATION_URL}
+      target="_blank"
+      rel="noopener noreferrer"
+      title="Employee Verification"
+      aria-label="Employee Verification"
+      className={`whitespace-nowrap ${className}`}
+    >
+      <BadgeCheck size={17} className="shrink-0" />
+      <span className={labelClassName}>Employee Verification</span>
+    </a>
+  );
+}
+
+const verificationButton =
+  "items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100";
 
 // Public site header. Signed-in candidates use the sidebar in CandidateFrame.
 export default function Header() {
@@ -44,6 +66,10 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
+      {/* Wide screens: pinned to the far right, outside the centred nav. */}
+      <VerificationLink
+        className={`absolute right-6 top-1/2 hidden -translate-y-1/2 px-4 min-[1440px]:inline-flex ${verificationButton}`}
+      />
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
         <Link href="/" className="shrink-0 text-xl font-extrabold text-brand-700">
           TTouch <span className="font-normal text-slate-600">Careers</span>
@@ -73,6 +99,11 @@ export default function Header() {
               </Link>
             </>
           )}
+          {/* Icon only on small desktops, where the full label would crowd the nav. */}
+          <VerificationLink
+            className={`inline-flex ${verificationButton} px-2.5 lg:px-4 min-[1440px]:hidden`}
+            labelClassName="hidden lg:inline"
+          />
         </div>
 
         {/* Mobile toggle */}
@@ -117,6 +148,9 @@ export default function Header() {
             </ul>
 
             <div className="mt-3 border-t border-slate-100 pt-4">
+              <VerificationLink
+                className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+              />
               {user ? (
                 <button
                   type="button"
