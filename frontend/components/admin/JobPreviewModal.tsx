@@ -137,7 +137,7 @@ export default function JobPreviewModal({
             <section>
               <h3 className="text-lg font-bold text-slate-900">Job Description</h3>
               <div
-                className="prose prose-slate mt-3 max-w-none break-words text-sm"
+                className="rich-content mt-3 break-words text-sm"
                 dangerouslySetInnerHTML={{ __html: String(job.description || "") }}
               />
             </section>

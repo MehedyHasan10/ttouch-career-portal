@@ -551,7 +551,7 @@ export default function JobDetails() {
             </h2>
 
             <div
-              className="prose prose-slate mt-4 max-w-none break-words"
+              className="rich-content mt-4 break-words"
               dangerouslySetInnerHTML={{
                 __html: job.description,
               }}

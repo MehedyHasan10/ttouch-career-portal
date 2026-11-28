@@ -46,3 +46,41 @@
     @apply mb-1 block text-sm font-semibold text-slate-700;
   }
 }
+
+/* HTML saved by the rich text editors; mirrors the editor's own styling so
+   published content looks the same as it did while writing. */
+@layer components {
+  .rich-content {
+    @apply leading-7 text-slate-700;
+  }
+  .rich-content > :first-child {
+    @apply mt-0;
+  }
+  .rich-content p {
+    @apply my-2;
+  }
+  .rich-content h2 {
+    @apply mb-2 mt-4 text-xl font-bold text-slate-900;
+  }
+  .rich-content h3 {
+    @apply mb-2 mt-3 text-lg font-semibold text-slate-900;
+  }
+  .rich-content strong {
+    @apply font-semibold text-slate-900;
+  }
+  .rich-content ul {
+    @apply my-2 ml-6 list-disc;
+  }
+  .rich-content ol {
+    @apply my-2 ml-6 list-decimal;
+  }
+  .rich-content li {
+    @apply my-1;
+  }
+  .rich-content li > p {
+    @apply my-0;
+  }
+  .rich-content a {
+    @apply text-indigo-700 underline;
+  }
+}
