@@ -34,6 +34,9 @@ import { z, ZodError } from "zod";
 
 import { describeDevice } from "./device.js";
 
+// Installs readable default validation messages for every schema.
+import "./validation.js";
+
 const db = new PrismaClient();
 
 const app = express();
@@ -70,19 +73,37 @@ app.use(
 
 app.use(cookieParser());
 
+// Brute-force protection for the credential endpoints only. Session checks
+// such as /api/auth/me run on every page change and must not be limited.
 if (process.env.NODE_ENV === "production") {
-  app.use(
-    "/api/auth",
-
+  const limiter = (limit: number, skipSuccessfulRequests: boolean) =>
     rateLimit({
       windowMs: 15 * 60 * 1000,
 
-      limit: 30,
+      limit,
+
+      // Login counts failed attempts only, so normal sign-ins never lock anyone out.
+      skipSuccessfulRequests,
 
       standardHeaders: "draft-7",
 
       legacyHeaders: false,
-    }),
+
+      handler: (_req, res) =>
+        res.status(429).json({
+          message: "Too many attempts. Please wait a few minutes and try again.",
+        }),
+    });
+
+  app.post("/api/auth/login", limiter(10, true));
+
+  app.post("/api/auth/change-password", limiter(10, true));
+
+  // Account creation and reset emails count every request.
+  app.post(
+    ["/api/auth/register", "/api/auth/forgot-password", "/api/auth/reset-password"],
+
+    limiter(20, false),
   );
 }
 

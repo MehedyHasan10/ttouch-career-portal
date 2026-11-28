@@ -2,15 +2,11 @@ import { app } from "./shared.js";
 import { Request, Response, NextFunction } from "express";
 import multer from "multer";
 import { ZodError } from "zod";
+import { formatZodError } from "./validation.js";
 
 export function registerErrorHandler() {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-    if (err instanceof ZodError)
-      return res.status(400).json({
-        message: "Validation failed",
-
-        errors: err.flatten(),
-      });
+    if (err instanceof ZodError) return res.status(400).json(formatZodError(err));
 
     if (err instanceof multer.MulterError)
       return res.status(400).json({
