@@ -5,7 +5,11 @@
 // the server attributes the application to the session user, not to anything
 // stored here.
 
+/** Pending-draft key used for talent pool submissions instead of a job id. */
+export const TALENT_POOL_DRAFT = "talent-pool";
+
 export type PendingApplication = {
+  /** Job id, or TALENT_POOL_DRAFT. */
   jobId: string;
   name: string;
   email: string;
@@ -15,6 +19,7 @@ export type PendingApplication = {
   passingYear: string;
   coverLetter: string;
   shiftId?: string;
+  departmentId?: string;
   cv: File | null;
   savedAt: number;
 };

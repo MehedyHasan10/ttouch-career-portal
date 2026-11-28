@@ -25,13 +25,9 @@ import SkillsInput, { parseSkills } from "@/components/SkillsInput";
 import DegreeSelect from "@/components/DegreeSelect";
 import { formatShift, formatShiftTime, readShifts, type Shift } from "@/lib/shifts";
 import {
-  EMAIL_PATTERN,
   MAX_CVS,
-  MAX_PASSING_YEAR,
-  MIN_PASSING_YEAR,
   PASSING_YEARS,
-  PHONE_PATTERN,
-  validateCvFile,
+  validateCandidateFields,
 } from "@/lib/candidateFields";
 import {
   clearPendingApplication,
@@ -112,40 +108,10 @@ function validate(
   canUpload: boolean,
   shifts: Shift[],
 ): Errors {
-  const errors: Errors = {};
-
-  if (isGuest) {
-    if (values.name.trim().length < 2) errors.name = "Enter your full name";
-    if (!EMAIL_PATTERN.test(values.email.trim()))
-      errors.email = "Enter a valid email address";
-  }
-
-  if (!PHONE_PATTERN.test(values.phone.trim()))
-    errors.phone = "Enter a valid phone number";
-
-  if (!values.skills.length) errors.skills = "Add at least one skill";
-
-  if (values.lastDegree.trim().length < 2)
-    errors.lastDegree = "Select or enter your last degree";
-
-  const year = Number(values.passingYear);
-  if (!values.passingYear || year < MIN_PASSING_YEAR || year > MAX_PASSING_YEAR)
-    errors.passingYear = "Select your passing year";
-
-  if (values.file) {
-    errors.cv = canUpload
-      ? validateCvFile(values.file) || undefined
-      : `You already have ${MAX_CVS} CVs. Please select one of them.`;
-    if (!errors.cv) delete errors.cv;
-  } else if (!values.resumeId) {
-    errors.cv = "Please upload or select a CV";
-  }
+  const errors: Errors = validateCandidateFields(values, { isGuest, canUpload });
 
   if (shifts.length && !shifts.some((s) => s.id === values.shiftId))
     errors.shiftId = "Select your preferred shift";
-
-  if (values.coverLetter.length > 5000)
-    errors.coverLetter = "Cover letter must be under 5000 characters";
 
   return errors;
 }

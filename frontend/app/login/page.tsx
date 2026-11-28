@@ -196,7 +196,7 @@ function LoginForm() {
 
         {fromApply && (
           <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">
-            Your application details are saved. Sign in, or{" "}
+            Your details are saved. Sign in, or{" "}
             <Link href={registerHref} className="font-bold underline">
               create an account
             </Link>

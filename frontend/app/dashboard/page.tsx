@@ -14,6 +14,7 @@ import {
   Mail,
   PencilLine,
   Phone,
+  Sparkles,
   UserRound,
 } from "lucide-react";
 import { request } from "@/lib/api";
@@ -42,12 +43,20 @@ type Resume = PreviewableResume & {
   isDefault: boolean;
 };
 
+type PoolMembership = {
+  joinedAt: string;
+  syncedAt: string;
+  department: { name: string } | null;
+  resume: PreviewableResume | null;
+};
+
 const RECENT_COUNT = 3;
 
 export default function Dashboard() {
   const [user, setUser] = useState<Profile | null>(null);
   const [applications, setApplications] = useState<CandidateApplication[]>([]);
   const [resumes, setResumes] = useState<Resume[]>([]);
+  const [pool, setPool] = useState<PoolMembership | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<PreviewableResume | null>(null);
@@ -60,9 +69,11 @@ export default function Dashboard() {
       request<Profile>("/profile"),
       request<CandidateApplication[]>("/applications/mine"),
       request<Resume[]>("/resumes/mine"),
+      request<PoolMembership | null>("/talent-pool/mine").catch(() => null),
     ])
-      .then(([profile, apps, cvs]) => {
+      .then(([profile, apps, cvs, membership]) => {
         if (!active) return;
+        setPool(membership);
         setUser(profile);
         setApplications(apps);
         setResumes(cvs);
@@ -282,6 +293,56 @@ export default function Dashboard() {
                   </li>
                 ))}
               </ul>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+                <Sparkles size={18} className="text-indigo-600" />
+                Talent Pool
+              </h2>
+              <Link href="/talent-pool" className="text-xs font-semibold text-indigo-700 hover:underline">
+                {pool ? "Update details" : "Join now"}
+              </Link>
+            </div>
+            {loading ? (
+              <p className="py-6 text-center text-sm text-slate-500">Loading...</p>
+            ) : pool ? (
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-slate-500">Department</dt>
+                  <dd className="mt-0.5 font-medium text-slate-800">{pool.department?.name || "Not selected"}</dd>
+                </div>
+                <div className="min-w-0">
+                  <dt className="text-xs text-slate-500">CV shared</dt>
+                  <dd className="mt-0.5">
+                    {pool.resume ? (
+                      <button
+                        type="button"
+                        onClick={() => setPreview(pool.resume!)}
+                        className="inline-flex max-w-full items-center gap-1 font-medium text-indigo-700 hover:underline"
+                      >
+                        <Eye size={13} className="shrink-0" />
+                        <span className="truncate">{pool.resume.originalName}</span>
+                      </button>
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-slate-500">Joined</dt>
+                  <dd className="mt-0.5 font-medium text-slate-800">
+                    {new Date(pool.joinedAt).toLocaleDateString("en-GB")}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">
+                Not seeing the right opening? Join our talent pool and we&apos;ll consider you for
+                future roles in your preferred department.
+              </p>
             )}
           </div>
         </div>

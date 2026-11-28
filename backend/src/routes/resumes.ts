@@ -22,10 +22,7 @@ import {
   jwt,
 } from "../core/shared.js";
 import mammoth from "mammoth";
-import {
-  MAX_CVS_PER_CANDIDATE,
-  syncTalentPool,
-} from "../core/candidate.js";
+import { MAX_CVS_PER_CANDIDATE } from "../core/candidate.js";
 
 const router = Router();
 
@@ -102,9 +99,6 @@ router.post(
             isDefault: count === 0,
           },
         });
-
-        // Uploaded CVs are synchronised to the talent pool automatically.
-        await syncTalentPool(tx, userId);
 
         return created;
       });

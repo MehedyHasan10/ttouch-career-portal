@@ -70,6 +70,7 @@ model Department {
   name        String       @unique
   jobs        Job[]
   teamMembers TeamMember[]
+  talentPool  TalentPoolMember[]
 }
 
 model Job {
@@ -116,6 +117,7 @@ model Resume {
   parsedText        String?       @db.Text
   createdAt         DateTime      @default(now())
   applications      Application[]
+  talentPool        TalentPoolMember[]
 }
 
 model Application {
@@ -211,12 +213,21 @@ model Interview {
   decision      String?
 }
 
-// One row per candidate: the talent pool shows the candidate's live profile
-// and all of their CVs, so it never holds duplicate or stale copies.
+// One row per candidate who opted in to be considered for future openings
+// (userId is unique, so a resubmission updates the same record).
 model TalentPoolMember {
-  id       String   @id @default(cuid())
-  userId   String   @unique
-  user     User     @relation(fields: [userId], references: [id])
-  joinedAt DateTime @default(now())
-  syncedAt DateTime @default(now())
+  id           String      @id @default(cuid())
+  userId       String      @unique
+  user         User        @relation(fields: [userId], references: [id])
+  // Department the candidate wants to be considered for.
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  resumeId     String?
+  resume       Resume?     @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  skills       String[]    @default([])
+  lastDegree   String?
+  passingYear  Int?
+  coverLetter  String?     @db.Text
+  joinedAt     DateTime    @default(now())
+  syncedAt     DateTime    @default(now())
 }

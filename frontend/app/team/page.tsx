@@ -1,11 +1,12 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
   BriefcaseBusiness,
+  ChevronDown,
   UsersRound,
   UserRound,
   AlertCircle,
@@ -19,6 +20,55 @@ type TeamMember = {
   bio?: string | null;
   imageUrl?: string | null;
 };
+
+// Shows the first two lines of a bio, with a toggle only when it is longer.
+function MemberBio({ text }: { text: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [overflows, setOverflows] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+
+    const measure = () => {
+      if (!expanded) setOverflows(el.scrollHeight > el.clientHeight + 1);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [text, expanded]);
+
+  return (
+    <div className="w-full">
+      <p
+        ref={ref}
+        className={`text-sm leading-7 text-slate-600 ${
+          expanded ? "" : "line-clamp-2"
+        }`}
+      >
+        {text}
+      </p>
+
+      {(overflows || expanded) && (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+        >
+          {expanded ? "Show less" : "Show more"}
+          <ChevronDown
+            size={14}
+            className={`transition-transform ${expanded ? "rotate-180" : ""}`}
+          />
+        </button>
+      )}
+    </div>
+  );
+}
 
 export default function Team() {
   const [team, setTeam] = useState<TeamMember[]>([]);
@@ -203,10 +253,12 @@ export default function Team() {
 
                 <div className="my-5 h-px w-12 bg-indigo-100" />
 
-                <p className="text-sm leading-7 text-slate-600">
-                  {member.bio?.trim() ||
-                    "Proud to be part of the TTouch team."}
-                </p>
+                <MemberBio
+                  text={
+                    member.bio?.trim() ||
+                    "Proud to be part of the TTouch team."
+                  }
+                />
               </article>
             ))}
           </div>

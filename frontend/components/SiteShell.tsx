@@ -8,6 +8,9 @@ import { SessionProvider, useSession } from "@/lib/session";
 
 const CANDIDATE_ROUTES = ["/dashboard", "/profile", "/settings"];
 
+// Public pages that switch to the candidate workspace for signed-in candidates.
+const SHARED_ROUTES = ["/jobs", "/talent-pool"];
+
 const matches = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
 
@@ -20,8 +23,10 @@ function Shell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  // Wait for the session on job pages so they mount once, in the right layout.
-  if (matches(pathname, "/jobs") && loading) {
+  // Wait for the session on shared pages so they mount once, in the right layout.
+  const shared = SHARED_ROUTES.some((base) => matches(pathname, base));
+
+  if (shared && loading) {
     return null;
   }
 
@@ -29,7 +34,7 @@ function Shell({ children }: { children: ReactNode }) {
   // candidate is signed in so "Available Jobs" stays inside the sidebar layout.
   if (
     CANDIDATE_ROUTES.some((base) => matches(pathname, base)) ||
-    (matches(pathname, "/jobs") && user?.role === "CANDIDATE")
+    (shared && user?.role === "CANDIDATE")
   ) {
     return <CandidateFrame>{children}</CandidateFrame>;
   }

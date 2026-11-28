@@ -14,6 +14,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
+  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
@@ -24,6 +25,7 @@ const NAV = [
   { href: "/jobs", label: "Available Jobs", icon: BriefcaseBusiness },
   { href: "/dashboard/applications", label: "My Applications", icon: ClipboardList },
   { href: "/dashboard/cvs", label: "My CVs", icon: FileText },
+  { href: "/talent-pool", label: "Talent Pool", icon: Sparkles },
   { href: "/profile", label: "My Profile", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
 ];

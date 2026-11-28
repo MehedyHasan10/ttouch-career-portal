@@ -4,6 +4,7 @@ import { API } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
 import AdminGate from "@/components/admin/AdminGate";
 import CvPreviewModal, { type PreviewableResume } from "@/components/CvPreviewModal";
+import ApplicationDetailsModal from "@/components/admin/ApplicationDetailsModal";
 import {
   ArrowDownToLine,
   ChevronLeft,
@@ -31,6 +32,10 @@ type TalentCV = {
   createdAt?: string;
   joinedAt?: string;
   syncedAt?: string;
+  skills?: string[];
+  lastDegree?: string | null;
+  passingYear?: number | null;
+  coverLetter?: string | null;
   resumes?: PoolResume[];
   user?: {
     id?: string;
@@ -45,62 +50,22 @@ type TalentCV = {
   department?: { id?: string; name?: string } | string;
 };
 type Department = { id: string; name: string };
-type Application = {
-  userId?: string;
-  user?: { id?: string; email?: string };
-  job?: { departmentId?: string; department?: { name?: string } | string };
-};
 const field =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
-function getDepartmentNames(
-  cv: TalentCV,
-  apps: Application[],
-  departments: Department[],
-) {
-  const names = new Set<string>();
+// The department the candidate chose when joining the talent pool.
+function getDepartmentNames(cv: TalentCV, departments: Department[]) {
   const direct = cv.department;
-  if (typeof direct === "string" && direct.trim()) names.add(direct);
-  if (direct && typeof direct === "object" && direct.name)
-    names.add(direct.name);
-  if (cv.departmentId) {
-    const found = departments.find(
-      (d) => String(d.id) === String(cv.departmentId),
-    );
-    if (found) names.add(found.name);
-  }
-  // A resume has no inherent department in the current API. Infer only from
-  // actual applications submitted by the same candidate, not from a guess.
-  for (const app of apps) {
-    const sameUser =
-      cv.userId && app.userId && String(cv.userId) === String(app.userId);
-    const sameNestedId =
-      cv.user?.id && app.user?.id && String(cv.user.id) === String(app.user.id);
-    const sameEmail =
-      cv.user?.email &&
-      app.user?.email &&
-      cv.user.email.toLowerCase() === app.user.email.toLowerCase();
-    if (!sameUser && !sameNestedId && !sameEmail) continue;
-    const department = app.job?.department;
-    if (typeof department === "string" && department) names.add(department);
-    if (department && typeof department === "object" && department.name)
-      names.add(department.name);
-    if (app.job?.departmentId) {
-      const found = departments.find(
-        (d) => String(d.id) === String(app.job?.departmentId),
-      );
-      if (found) names.add(found.name);
-    }
-  }
-  return names.size ? Array.from(names).sort() : ["Unassigned"];
+  if (direct && typeof direct === "object" && direct.name) return [direct.name];
+  if (typeof direct === "string" && direct.trim()) return [direct];
+  const found = departments.find((d) => String(d.id) === String(cv.departmentId));
+  return found ? [found.name] : ["Unassigned"];
 }
 export default function Page() {
   const { data, user, loading, refresh } = useAdminData([
     "pool",
-    "applications",
     "departments",
   ]);
   const pool = (data.pool || []) as TalentCV[];
-  const apps = (data.applications || []) as Application[];
   const departments = (data.departments || []) as Department[];
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
@@ -109,13 +74,14 @@ export default function Page() {
   const [pageSize, setPageSize] = useState(10);
   const [page, setPage] = useState(1);
   const [preview, setPreview] = useState<PreviewableResume | null>(null);
+  const [details, setDetails] = useState<TalentCV | null>(null);
   const records = useMemo(
     () =>
       pool.map((cv) => ({
         ...cv,
-        departmentNames: getDepartmentNames(cv, apps, departments),
+        departmentNames: getDepartmentNames(cv, departments),
       })),
-    [pool, apps, departments],
+    [pool, departments],
   );
   const departmentOptions = useMemo(
     () =>
@@ -227,7 +193,7 @@ export default function Page() {
                 Talent directory
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                One record per candidate, synced with their profile and uploaded CVs
+                Candidates who opted in to be considered for future openings
               </p>
             </div>
             {(search || departmentFilter !== "ALL" || dateFrom || dateTo) && (
@@ -366,22 +332,16 @@ export default function Page() {
                       <div className="flex items-center justify-center gap-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            setPreview({
-                              id: cv.id,
-                              originalName: cv.originalName || "CV",
-                              mimeType: cv.mimeType,
-                            })
-                          }
-                          title="Preview default CV"
-                          aria-label={`Preview CV of ${cv.user?.name || "candidate"}`}
+                          onClick={() => setDetails(cv)}
+                          title="View submission details"
+                          aria-label={`View talent pool details for ${cv.user?.name || "candidate"}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
                         >
                           <Eye size={17} />
                         </button>
                         <a
                           href={`${API}/api/resumes/${encodeURIComponent(cv.id)}/download`}
-                          title="Download default CV"
+                          title="Download submitted CV"
                           aria-label={`Download CV of ${cv.user?.name || "candidate"}`}
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200"
                         >
@@ -446,6 +406,25 @@ export default function Page() {
           </div>
         </section>
       </div>
+      {details && (
+        <ApplicationDetailsModal
+          app={{
+            user: details.user,
+            job: { title: getDepartmentNames(details, departments)[0] },
+            createdAt: details.joinedAt,
+            skills: details.skills,
+            lastDegree: details.lastDegree,
+            passingYear: details.passingYear,
+            coverLetter: details.coverLetter,
+          }}
+          departmentName=""
+          heading="Talent pool submission"
+          positionLabel="Interested department"
+          dateLabel="Joined on"
+          showShift={false}
+          onClose={() => setDetails(null)}
+        />
+      )}
       {preview && (
         <CvPreviewModal resume={preview} onClose={() => setPreview(null)} />
       )}

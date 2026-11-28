@@ -58,19 +58,6 @@ export const MAX_CVS_PER_CANDIDATE = 3;
 
 type Tx = Pick<PrismaClient, "talentPoolMember">;
 
-/**
- * Adds the candidate to the talent pool (once — userId is unique) or marks
- * their record as re-synced. The pool reads profile and CVs live from the
- * candidate, so this only needs to exist and carry a fresh timestamp.
- */
-export function syncTalentPool(tx: Tx, userId: string) {
-  return tx.talentPoolMember.upsert({
-    where: { userId },
-    create: { userId },
-    update: { syncedAt: new Date() },
-  });
-}
-
 /** Refreshes the pool timestamp only if the candidate is already a member. */
 export function touchTalentPool(tx: Tx, userId: string) {
   return tx.talentPoolMember.updateMany({

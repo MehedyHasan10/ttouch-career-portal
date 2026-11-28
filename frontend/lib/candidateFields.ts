@@ -31,3 +31,59 @@ export function validateCvFile(file: File) {
   if (file.size > MAX_CV_SIZE) return "CV file must not exceed 5MB";
   return "";
 }
+
+export type CandidateFormValues = {
+  name: string;
+  email: string;
+  phone: string;
+  skills: string[];
+  lastDegree: string;
+  passingYear: string;
+  coverLetter: string;
+  resumeId: string;
+  file: File | null;
+};
+
+export type CandidateFormErrors = Partial<
+  Record<keyof CandidateFormValues | "cv", string>
+>;
+
+/** Rules shared by the job application and talent pool forms. */
+export function validateCandidateFields(
+  values: CandidateFormValues,
+  { isGuest, canUpload }: { isGuest: boolean; canUpload: boolean },
+): CandidateFormErrors {
+  const errors: CandidateFormErrors = {};
+
+  if (isGuest) {
+    if (values.name.trim().length < 2) errors.name = "Enter your full name";
+    if (!EMAIL_PATTERN.test(values.email.trim()))
+      errors.email = "Enter a valid email address";
+  }
+
+  if (!PHONE_PATTERN.test(values.phone.trim()))
+    errors.phone = "Enter a valid phone number";
+
+  if (!values.skills.length) errors.skills = "Add at least one skill";
+
+  if (values.lastDegree.trim().length < 2)
+    errors.lastDegree = "Select or enter your last degree";
+
+  const year = Number(values.passingYear);
+  if (!values.passingYear || year < MIN_PASSING_YEAR || year > MAX_PASSING_YEAR)
+    errors.passingYear = "Select your passing year";
+
+  if (values.file) {
+    const problem = canUpload
+      ? validateCvFile(values.file)
+      : `You already have ${MAX_CVS} CVs. Please select one of them.`;
+    if (problem) errors.cv = problem;
+  } else if (!values.resumeId) {
+    errors.cv = "Please upload or select a CV";
+  }
+
+  if (values.coverLetter.length > 5000)
+    errors.coverLetter = "Cover letter must be under 5000 characters";
+
+  return errors;
+}

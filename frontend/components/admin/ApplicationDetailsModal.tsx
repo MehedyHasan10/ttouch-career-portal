@@ -32,10 +32,18 @@ export default function ApplicationDetailsModal({
   app,
   departmentName,
   onClose,
+  heading = "Application details",
+  positionLabel = "Position",
+  dateLabel = "Applied on",
+  showShift = true,
 }: {
   app: Item;
   departmentName: string;
   onClose: () => void;
+  heading?: string;
+  positionLabel?: string;
+  dateLabel?: string;
+  showShift?: boolean;
 }) {
   const [zoom, setZoom] = useState(false);
   const user = app.user || {};
@@ -70,7 +78,7 @@ export default function ApplicationDetailsModal({
         className="relative z-10 flex h-full w-full max-w-2xl flex-col overflow-hidden bg-white shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-2xl"
       >
         <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <p className="text-sm font-bold text-slate-900">Application details</p>
+          <p className="text-sm font-bold text-slate-900">{heading}</p>
           <button
             type="button"
             onClick={onClose}
@@ -101,9 +109,11 @@ export default function ApplicationDetailsModal({
             <div className="min-w-0">
               <h2 className="text-xl font-bold text-slate-900">{name}</h2>
               {user.headline && <p className="mt-0.5 text-sm text-slate-500">{user.headline}</p>}
-              <div className="mt-2 flex justify-center sm:justify-start">
-                <Status value={String(app.status || "APPLIED")} />
-              </div>
+              {app.status && (
+                <div className="mt-2 flex justify-center sm:justify-start">
+                  <Status value={String(app.status)} />
+                </div>
+              )}
             </div>
           </div>
 
@@ -126,11 +136,11 @@ export default function ApplicationDetailsModal({
                 "—"
               )}
             </Row>
-            <Row icon={<BriefcaseBusiness size={16} />} label="Position">
+            <Row icon={<BriefcaseBusiness size={16} />} label={positionLabel}>
               {app.job?.title || "—"}
-              <span className="block text-xs text-slate-500">{departmentName}</span>
+              {departmentName && <span className="block text-xs text-slate-500">{departmentName}</span>}
             </Row>
-            <Row icon={<CalendarDays size={16} />} label="Applied on">
+            <Row icon={<CalendarDays size={16} />} label={dateLabel}>
               {applied && !Number.isNaN(applied.getTime())
                 ? applied.toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
                 : "—"}
@@ -141,9 +151,11 @@ export default function ApplicationDetailsModal({
                 <span className="block text-xs text-slate-500">Passed {app.passingYear}</span>
               )}
             </Row>
-            <Row icon={<Clock3 size={16} />} label="Preferred shift">
-              {app.shift || "Not applicable"}
-            </Row>
+            {showShift && (
+              <Row icon={<Clock3 size={16} />} label="Preferred shift">
+                {app.shift || "Not applicable"}
+              </Row>
+            )}
           </div>
 
           <section className="mt-6">
