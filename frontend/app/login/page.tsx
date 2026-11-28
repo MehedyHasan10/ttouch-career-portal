@@ -5,7 +5,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
-import { post, request } from "@/lib/api";
+import { LOGIN_NOTICE_KEY, post, request } from "@/lib/api";
 import { loadPendingApplication, safeNextPath } from "@/lib/pendingApplication";
 import { useSession } from "@/lib/session";
 import {
@@ -52,6 +52,20 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  // Why the previous session ended (another device, suspension), if known.
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem(LOGIN_NOTICE_KEY);
+      if (saved) {
+        setNotice(saved);
+        sessionStorage.removeItem(LOGIN_NOTICE_KEY);
+      }
+    } catch {
+      // Storage unavailable; nothing to show.
+    }
+  }, []);
 
   // Prefill the email entered on a pending job application.
   useEffect(() => {
@@ -112,7 +126,10 @@ function LoginForm() {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[650px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
+    // Fills the shell's content area (its min-height minus vertical padding)
+    // so the card sits in the middle of the screen.
+    <div className="flex min-h-[calc(100vh-188px)] items-center sm:min-h-[calc(100vh-204px)]">
+    <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[650px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
         <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
@@ -193,6 +210,12 @@ function LoginForm() {
             Enter your credentials to access your account.
           </p>
         </div>
+
+        {notice && (
+          <div role="alert" className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+            {notice}
+          </div>
+        )}
 
         {fromApply && (
           <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">
@@ -324,6 +347,7 @@ function LoginForm() {
           Secure access to your career account
         </div>
       </section>
+    </div>
     </div>
   );
 }

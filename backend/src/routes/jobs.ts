@@ -1,13 +1,13 @@
 import { Router } from "express";
 import {
   db,
-  SECRET,
+  SESSION_COOKIE,
+  resolveSession,
   auth,
   roles,
   staff,
   wrap,
   z,
-  jwt,
 } from "../core/shared.js";
 import { shiftList } from "../core/shifts.js";
 
@@ -24,16 +24,13 @@ router.get(
   wrap(async (req, res) => {
     let canViewAll = false;
 
-    if (req.query.all === "true" && req.cookies?.ttouch_token) {
-      try {
-        const decoded = jwt.verify(req.cookies.ttouch_token, SECRET!);
+    const token = req.cookies?.[SESSION_COOKIE];
 
-        if (typeof decoded !== "string" && typeof decoded.role === "string") {
-          canViewAll = ["ADMIN", "HR", "REVIEWER"].includes(decoded.role);
-        }
-      } catch {
-        canViewAll = false;
-      }
+    if (req.query.all === "true" && token) {
+      const session = await resolveSession(token);
+
+      canViewAll =
+        session.ok && ["ADMIN", "HR", "REVIEWER"].includes(session.user.role);
     }
 
     const jobs = await db.job.findMany({

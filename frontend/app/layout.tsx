@@ -6,6 +6,9 @@ import { Toaster } from "react-hot-toast";
 export const metadata: Metadata = {
   title: "TTouch Career Portal",
   description: "Build your career with TTouch",
+  icons: {
+    icon: "/icon.png",
+  },
 };
 export default function RootLayout({ children }: {
   children: ReactNode;

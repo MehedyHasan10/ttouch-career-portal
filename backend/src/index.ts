@@ -12,6 +12,7 @@ import talent_poolRoutes from "./routes/talent-pool.js";
 import examsRoutes from "./routes/exams.js";
 import interviewsRoutes from "./routes/interviews.js";
 import profileRoutes from "./routes/profile.js";
+import usersRoutes from "./routes/users.js";
 
 app.use(authRoutes);
 app.use(departmentsRoutes);
@@ -23,6 +24,7 @@ app.use(talent_poolRoutes);
 app.use(examsRoutes);
 app.use(interviewsRoutes);
 app.use(profileRoutes);
+app.use(usersRoutes);
 
 registerErrorHandler();
 

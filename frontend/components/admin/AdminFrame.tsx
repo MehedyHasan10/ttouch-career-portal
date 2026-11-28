@@ -7,10 +7,11 @@ import toast from "react-hot-toast";
 import {
   LayoutDashboard, ClipboardList, BriefcaseBusiness, Building2,
   UsersRound, UserRoundSearch, BookOpenCheck, ListChecks,
-  CalendarDays, ShieldCheck, LogOut, ExternalLink, Menu, X,
-  ChevronRight, RefreshCw,
+  CalendarDays, ShieldCheck, LogOut, Menu, X,
+  ChevronRight, RefreshCw, UserCog, CircleUserRound,
 } from "lucide-react";
 import { request } from "@/lib/api";
+import { useSession } from "@/lib/session";
 
 const navigation = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -25,12 +26,19 @@ const navigation = [
   { href: "/admin/reviews", label: "Exam Reviews", icon: ShieldCheck },
 ];
 
+const accountNavigation = [
+  { href: "/admin/users", label: "Users", icon: UserCog, adminOnly: true },
+  { href: "/admin/account", label: "My Account", icon: CircleUserRound, adminOnly: false },
+];
+
 export default function AdminFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const active = navigation.find(({ href }) =>
+  const { user } = useSession();
+  const accountLinks = accountNavigation.filter((item) => !item.adminOnly || user?.role === "ADMIN");
+  const active = [...navigation, ...accountLinks].find(({ href }) =>
     href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
   );
 
@@ -46,6 +54,18 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
       toast.error(error instanceof Error ? error.message : "Logout failed. Please try again.");
       setLoggingOut(false);
     }
+  }
+
+  function renderLink({ href, label, icon: Icon }: { href: string; label: string; icon: typeof LayoutDashboard }) {
+    const selected = href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+    return (
+      <Link key={href} href={href} onClick={() => setMobileOpen(false)} aria-current={selected ? "page" : undefined}
+        className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${selected ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+        <Icon size={18} strokeWidth={selected ? 2.3 : 1.9} className="shrink-0" />
+        <span className="flex-1">{label}</span>
+        {selected && <ChevronRight size={15} className="text-indigo-500" />}
+      </Link>
+    );
   }
 
   const sidebar = (
@@ -64,27 +84,18 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-5">
         <p className="mb-3 px-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">Management</p>
         <nav aria-label="Admin navigation" className="space-y-1">
-          {navigation.map(({ href, label, icon: Icon }) => {
-            const selected = href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-            return (
-              <Link key={href} href={href} onClick={() => setMobileOpen(false)} aria-current={selected ? "page" : undefined}
-                className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${selected ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
-                <Icon size={18} strokeWidth={selected ? 2.3 : 1.9} className="shrink-0" />
-                <span className="flex-1">{label}</span>
-                {selected && <ChevronRight size={15} className="text-indigo-500" />}
-              </Link>
-            );
-          })}
+          {navigation.map(renderLink)}
+        </nav>
+        <p className="mb-3 mt-6 px-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">Account</p>
+        <nav aria-label="Account navigation" className="space-y-1">
+          {accountLinks.map(renderLink)}
         </nav>
       </div>
 
       <div className="shrink-0 border-t border-slate-100 p-3">
-        <div className="mb-2 rounded-xl bg-slate-50 p-3">
-          <p className="text-xs font-bold text-slate-900">Admin workspace</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Recruitment management</p>
-        </div>
-        <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="mb-1 flex min-h-10 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">
-          <ExternalLink size={17} /> Candidate portal
+        <Link href="/admin/account" onClick={() => setMobileOpen(false)} className="mb-2 block rounded-xl bg-slate-50 p-3 hover:bg-slate-100">
+          <p className="truncate text-xs font-bold text-slate-900">{user?.name || "Admin workspace"}</p>
+          <p className="mt-0.5 truncate text-[11px] text-slate-500">{user?.email || "Recruitment management"}</p>
         </Link>
         <button type="button" onClick={() => void logout()} disabled={loggingOut}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-rose-50 px-4 text-sm font-bold text-rose-700 transition hover:bg-rose-100 disabled:cursor-wait disabled:opacity-60">
@@ -110,7 +121,6 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
             <button type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden"><Menu size={21} /></button>
             <p className="truncate text-sm text-slate-500">Workspace <span className="mx-1 text-slate-300">/</span> <strong className="text-slate-900">{active?.label ?? "Admin"}</strong></p>
           </div>
-          <Link href="/dashboard" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900 sm:text-sm">Candidate portal</Link>
         </header>
         <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8">{children}</main>
       </div>

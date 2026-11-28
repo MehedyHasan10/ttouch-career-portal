@@ -9,7 +9,9 @@ import {
   roles,
   staff,
   wrap,
-  setSession,
+  startSession,
+  endSession,
+  revokeSessions,
   publicUser,
   mail,
   extractCV,
@@ -95,7 +97,7 @@ router.post(
       },
     });
 
-    setSession(res, u);
+    await startSession(req, res, u);
 
     res.status(201).json({
       user: publicUser(u),
@@ -128,7 +130,14 @@ router.post(
         message: "Invalid credentials",
       });
 
-    setSession(res, u);
+    if (u.bannedAt)
+      return res.status(403).json({
+        message: "Your account has been suspended. Please contact the recruitment team.",
+
+        code: "ACCOUNT_SUSPENDED",
+      });
+
+    await startSession(req, res, u);
 
     res.json({
       user: publicUser(u),
@@ -136,19 +145,17 @@ router.post(
   }),
 );
 
-router.post("/api/auth/logout", (_req, res) => {
-  res.clearCookie("ttouch_token", {
-    httpOnly: true,
+router.post(
+  "/api/auth/logout",
 
-    sameSite: "lax",
+  wrap(async (req, res) => {
+    await endSession(req, res);
 
-    secure: process.env.NODE_ENV === "production",
-  });
-
-  res.json({
-    ok: true,
-  });
-});
+    res.json({
+      ok: true,
+    });
+  }),
+);
 
 router.get(
   "/api/auth/me",
@@ -165,6 +172,39 @@ router.get(
     res.json({
       user: publicUser(u),
     });
+  }),
+);
+
+// The signed-in user's active sessions, current one first.
+router.get(
+  "/api/auth/sessions",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const sessions = await db.session.findMany({
+      where: {
+        userId: req.user!.id,
+        revokedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      select: {
+        id: true,
+        browser: true,
+        os: true,
+        deviceType: true,
+        ipAddress: true,
+        createdAt: true,
+        lastSeenAt: true,
+      },
+      orderBy: { lastSeenAt: "desc" },
+    });
+
+    res.json(
+      sessions
+        .map((s) => ({ ...s, current: s.id === req.user!.sessionId }))
+        .sort((a, b) => Number(b.current) - Number(a.current)),
+    );
   }),
 );
 
@@ -195,17 +235,19 @@ router.post(
         message: "Current password is incorrect",
       });
 
-    await db.user.update({
-      where: { id: u.id },
-      data: {
-        passwordHash: await bcrypt.hash(d.newPassword, 12),
-        // Invalidate any outstanding reset link.
-        resetTokenHash: null,
-        resetExpiresAt: null,
-      },
-    });
-
-    setSession(res, u);
+    await db.$transaction([
+      db.user.update({
+        where: { id: u.id },
+        data: {
+          passwordHash: await bcrypt.hash(d.newPassword, 12),
+          // Invalidate any outstanding reset link.
+          resetTokenHash: null,
+          resetExpiresAt: null,
+        },
+      }),
+      // Sign out every other device; this one stays signed in.
+      revokeSessions(db, u.id, "PASSWORD_CHANGED", req.user!.sessionId),
+    ]);
 
     res.json({ message: "Password updated" });
   }),
@@ -296,19 +338,23 @@ router.post(
         message: "Invalid or expired reset link",
       });
 
-    await db.user.update({
-      where: {
-        id: u.id,
-      },
+    await db.$transaction([
+      db.user.update({
+        where: {
+          id: u.id,
+        },
 
-      data: {
-        passwordHash: await bcrypt.hash(d.password, 12),
+        data: {
+          passwordHash: await bcrypt.hash(d.password, 12),
 
-        resetTokenHash: null,
+          resetTokenHash: null,
 
-        resetExpiresAt: null,
-      },
-    });
+          resetExpiresAt: null,
+        },
+      }),
+
+      revokeSessions(db, u.id, "PASSWORD_CHANGED"),
+    ]);
 
     res.json({
       message: "Password updated",

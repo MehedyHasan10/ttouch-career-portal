@@ -9,7 +9,6 @@ import {
   roles,
   staff,
   wrap,
-  setSession,
   publicUser,
   mail,
   extractCV,

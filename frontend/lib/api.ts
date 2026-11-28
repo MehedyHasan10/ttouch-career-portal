@@ -8,6 +8,22 @@ export class ApiError extends Error {
   }
 }
 
+// Codes the API returns when a session was ended elsewhere (a sign-in on
+// another device, or the account being suspended).
+const SESSION_ENDED_CODES = ["SESSION_REPLACED", "ACCOUNT_SUSPENDED"];
+
+export const LOGIN_NOTICE_KEY = "ttouch_login_notice";
+
+function redirectToLogin(message: string) {
+  if (typeof window === "undefined" || window.location.pathname.startsWith("/login")) return;
+  try {
+    sessionStorage.setItem(LOGIN_NOTICE_KEY, message);
+  } catch {
+    // The login page simply won't explain why.
+  }
+  window.location.href = "/login";
+}
+
 export async function request<T = any>(
   endpoint: string,
   options: RequestInit = {},
@@ -31,6 +47,7 @@ export async function request<T = any>(
         message: `Unexpected server response (HTTP ${response.status}). Check the backend API URL and logs.`,
       };
   if (!response.ok) {
+    if (SESSION_ENDED_CODES.includes(data?.code)) redirectToLogin(data.message);
     throw new ApiError(
       data?.message || `Request failed (HTTP ${response.status})`,
       response.status,

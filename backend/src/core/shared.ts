@@ -32,6 +32,8 @@ import nodemailer from "nodemailer";
 
 import { z, ZodError } from "zod";
 
+import { describeDevice } from "./device.js";
+
 const db = new PrismaClient();
 
 const app = express();
@@ -42,6 +44,13 @@ if (!SECRET || SECRET.length < 32)
   throw new Error("JWT_SECRET must be at least 32 characters");
 
 const origin = process.env.FRONTEND_URL || "http://localhost:3000";
+
+// Behind a reverse proxy, req.ip comes from X-Forwarded-For. By default only a
+// proxy on the same machine is trusted; set TRUST_PROXY (hop count or
+// addresses) for other setups.
+const trustProxy = process.env.TRUST_PROXY || "loopback";
+
+app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
 app.use(helmet());
 
@@ -116,6 +125,8 @@ type AuthReq = Request & {
     id: string;
 
     role: Role;
+
+    sessionId: string;
   };
 };
 
@@ -124,29 +135,113 @@ const wrap =
   (req: AuthReq, res: Response, next: NextFunction) =>
     Promise.resolve(fn(req, res)).catch(next);
 
-const auth = (req: AuthReq, res: Response, next: NextFunction) => {
+const SESSION_COOKIE = "ttouch_token";
+
+const SESSION_MS = 7 * 86400000;
+
+// How stale lastSeenAt may get before a request refreshes it.
+const LAST_SEEN_INTERVAL_MS = 5 * 60 * 1000;
+
+const cookieOptions = {
+  httpOnly: true,
+
+  secure: process.env.NODE_ENV === "production",
+
+  sameSite: "lax" as const,
+};
+
+type SessionCheck =
+  | { ok: true; user: NonNullable<AuthReq["user"]> }
+  | { ok: false; status: number; message: string; code: string };
+
+const expired: SessionCheck = {
+  ok: false,
+  status: 401,
+  message: "Session expired",
+  code: "SESSION_EXPIRED",
+};
+
+/**
+ * Validates a token against its session row, so logouts, suspensions and
+ * newer sign-ins take effect immediately. The role is read from the database
+ * rather than the token, so role changes apply without signing in again.
+ */
+async function resolveSession(token: string): Promise<SessionCheck> {
+  let payload: { id?: string; sid?: string };
+
   try {
-    const token =
-      req.cookies?.ttouch_token ||
-      req.headers.authorization?.replace(/^Bearer /, "");
+    payload = jwt.verify(token, SECRET!) as typeof payload;
+  } catch {
+    return expired;
+  }
 
-    if (!token)
-      return res.status(401).json({
-        message: "Please log in",
-      });
+  // Tokens issued before sessions were tracked carry no sid.
+  if (!payload.sid) return expired;
 
-    req.user = jwt.verify(token, SECRET!) as {
-      id: string;
+  const session = await db.session.findUnique({
+    where: { id: payload.sid },
+    include: { user: { select: { id: true, role: true, bannedAt: true } } },
+  });
 
-      role: Role;
+  if (!session || session.userId !== payload.id || session.expiresAt <= new Date())
+    return expired;
+
+  if (session.user.bannedAt)
+    return {
+      ok: false,
+      status: 403,
+      message: "Your account has been suspended. Please contact the recruitment team.",
+      code: "ACCOUNT_SUSPENDED",
     };
 
-    next();
-  } catch {
+  if (session.revokedAt)
+    return session.revokedReason === "REPLACED"
+      ? {
+          ok: false,
+          status: 401,
+          message: "You were signed out because your account was signed in on another device.",
+          code: "SESSION_REPLACED",
+        }
+      : expired;
+
+  if (Date.now() - session.lastSeenAt.getTime() > LAST_SEEN_INTERVAL_MS)
+    void db.session
+      .update({ where: { id: session.id }, data: { lastSeenAt: new Date() } })
+      .catch(() => {});
+
+  return {
+    ok: true,
+    user: { id: session.user.id, role: session.user.role, sessionId: session.id },
+  };
+}
+
+const auth = (req: AuthReq, res: Response, next: NextFunction) => {
+  const token =
+    req.cookies?.[SESSION_COOKIE] ||
+    req.headers.authorization?.replace(/^Bearer /, "");
+
+  if (!token)
     return res.status(401).json({
-      message: "Session expired",
+      message: "Please log in",
     });
-  }
+
+  resolveSession(token)
+    .then((result) => {
+      if (!result.ok) {
+        res.clearCookie(SESSION_COOKIE, cookieOptions);
+
+        return res.status(result.status).json({
+          message: result.message,
+
+          code: result.code,
+        });
+      }
+
+      req.user = result.user;
+
+      next();
+    })
+    .catch(next);
 };
 
 const roles =
@@ -160,7 +255,35 @@ const roles =
 
 const staff: Role[] = ["ADMIN", "HR"];
 
-const setSession = (
+type RevokeReason = "LOGOUT" | "REPLACED" | "BANNED" | "PASSWORD_CHANGED" | "ADMIN";
+
+/** Ends a user's active sessions, optionally keeping one (the caller's). */
+function revokeSessions(
+  tx: Pick<PrismaClient, "session">,
+  userId: string,
+  reason: RevokeReason,
+  exceptId?: string,
+) {
+  return tx.session.updateMany({
+    where: {
+      userId,
+
+      revokedAt: null,
+
+      ...(exceptId ? { id: { not: exceptId } } : {}),
+    },
+
+    data: { revokedAt: new Date(), revokedReason: reason },
+  });
+}
+
+/**
+ * Records a sign-in for this device and sets the session cookie. Candidates
+ * may be signed in on one device only: a new sign-in ends their others.
+ */
+async function startSession(
+  req: Request,
+
   res: Response,
 
   user: {
@@ -168,27 +291,59 @@ const setSession = (
 
     role: Role;
   },
-) =>
+) {
+  const session = await db.$transaction(async (tx) => {
+    if (user.role === "CANDIDATE") await revokeSessions(tx, user.id, "REPLACED");
+
+    return tx.session.create({
+      data: {
+        userId: user.id,
+
+        ...describeDevice(req),
+
+        expiresAt: new Date(Date.now() + SESSION_MS),
+      },
+    });
+  });
+
   res.cookie(
-    "ttouch_token",
+    SESSION_COOKIE,
 
     // Sign only what `auth` reads. Callers pass the full DB row, and signing
     // that leaked the password hash and (with Base64 photos) produced cookies
     // too large for nginx, which answered logins with 502 Bad Gateway.
-    jwt.sign({ id: user.id, role: user.role }, SECRET!, {
+    jwt.sign({ id: user.id, sid: session.id }, SECRET!, {
       expiresIn: "7d",
     }),
 
     {
-      httpOnly: true,
+      ...cookieOptions,
 
-      secure: process.env.NODE_ENV === "production",
-
-      sameSite: "lax",
-
-      maxAge: 7 * 86400000,
+      maxAge: SESSION_MS,
     },
   );
+}
+
+/** Revokes the request's session, if any, and clears the cookie. */
+async function endSession(req: Request, res: Response) {
+  const token = req.cookies?.[SESSION_COOKIE];
+
+  if (token) {
+    try {
+      const { sid } = jwt.verify(token, SECRET!) as { sid?: string };
+
+      if (sid)
+        await db.session.updateMany({
+          where: { id: sid, revokedAt: null },
+          data: { revokedAt: new Date(), revokedReason: "LOGOUT" },
+        });
+    } catch {
+      // An invalid or expired token has no session to end.
+    }
+  }
+
+  res.clearCookie(SESSION_COOKIE, cookieOptions);
+}
 
 const publicUser = (u: any) => ({
   id: u.id,
@@ -245,7 +400,11 @@ export {
   roles,
   staff,
   wrap,
-  setSession,
+  startSession,
+  endSession,
+  revokeSessions,
+  resolveSession,
+  SESSION_COOKIE,
   publicUser,
   mail,
   extractCV,
