@@ -36,7 +36,7 @@ export default function AdminAccount() {
     <div className="mx-auto max-w-3xl space-y-6">
       <Panel title="My account" subtitle="Your staff account details.">
         <div className="flex items-center gap-4">
-          <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-indigo-100 text-xl font-bold text-indigo-700">
+          <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-full bg-primary-100 text-xl font-bold text-primary-700">
             {user.imageUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={mediaUrl(user.imageUrl)} alt="" className="h-full w-full object-cover" />
@@ -51,7 +51,7 @@ export default function AdminAccount() {
             <dd className="break-all text-slate-600">{user.email}</dd>
             <dt className="sr-only">Role</dt>
             <dd>
-              <span className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+              <span className="rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700">
                 {ROLE_LABELS[user.role] || user.role}
               </span>
             </dd>

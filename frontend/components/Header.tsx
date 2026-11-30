@@ -34,7 +34,7 @@ function VerificationLink({ className, labelClassName }: { className: string; la
 }
 
 const verificationButton =
-  "items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100";
+  "items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100";
 
 // Public site header. Signed-in candidates use the sidebar in CandidateFrame.
 export default function Header() {
@@ -63,7 +63,7 @@ export default function Header() {
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   const linkClass = (href: string) =>
-    isActive(href) ? "text-brand-700" : "text-slate-700 hover:text-brand-700";
+    isActive(href) ? "text-primary-700" : "text-slate-700 hover:text-primary-700";
 
   return (
     <header className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
@@ -72,7 +72,7 @@ export default function Header() {
         className={`absolute right-6 top-1/2 hidden -translate-y-1/2 px-4 min-[1440px]:inline-flex ${verificationButton}`}
       />
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
-        <Link href="/" className="shrink-0 text-xl font-extrabold text-brand-700">
+        <Link href="/" className="shrink-0 text-xl font-extrabold text-primary-700">
           TTouch <span className="font-normal text-slate-600">Careers</span>
         </Link>
 
@@ -94,7 +94,7 @@ export default function Header() {
               </Link>
               <Link
                 href="/register"
-                className="rounded-xl bg-indigo-700 px-4 py-2 text-white hover:bg-indigo-800"
+                className="rounded-xl bg-primary-700 px-4 py-2 text-white hover:bg-primary-800"
               >
                 Create Account
               </Link>
@@ -143,7 +143,7 @@ export default function Header() {
                     href={href}
                     aria-current={isActive(href) ? "page" : undefined}
                     className={`block rounded-xl px-3 py-3 text-base font-semibold ${
-                      isActive(href) ? "bg-indigo-50 text-brand-700" : "text-slate-700 hover:bg-slate-50"
+                      isActive(href) ? "bg-primary-50 text-primary-700" : "text-slate-700 hover:bg-slate-50"
                     }`}
                   >
                     {label}
@@ -154,7 +154,7 @@ export default function Header() {
 
             <div className="mt-3 border-t border-slate-100 pt-4">
               <VerificationLink
-                className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700 hover:bg-primary-100"
               />
               {user ? (
                 <button
@@ -174,7 +174,7 @@ export default function Header() {
                   </Link>
                   <Link
                     href="/register"
-                    className="rounded-xl bg-indigo-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-indigo-800"
+                    className="rounded-xl bg-primary-700 px-4 py-3 text-center text-sm font-semibold text-white hover:bg-primary-800"
                   >
                     Create Account
                   </Link>

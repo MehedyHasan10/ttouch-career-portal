@@ -31,7 +31,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center rounded-xl bg-brand-600 px-5 py-2.5 font-semibold text-white hover:bg-brand-700 disabled:opacity-50;
+    @apply inline-flex items-center justify-center rounded-xl bg-primary-600 px-5 py-2.5 font-semibold text-white hover:bg-primary-700 disabled:opacity-50;
   }
 
   .btn-secondary {
@@ -39,7 +39,7 @@
   }
 
   .input {
-    @apply w-full rounded-xl border border-slate-300 px-4 py-2.5 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100;
+    @apply w-full rounded-xl border border-slate-300 px-4 py-2.5 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100;
   }
 
   .label {
@@ -81,7 +81,7 @@
     @apply my-0;
   }
   .rich-content a {
-    @apply text-indigo-700 underline;
+    @apply text-primary-700 underline;
   }
 }
 

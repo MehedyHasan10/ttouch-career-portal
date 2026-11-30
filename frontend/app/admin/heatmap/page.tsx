@@ -38,7 +38,7 @@ const STATUSES: Record<string, string> = {
 const emptyFilters = { division: "", district: "", upazila: "", departmentId: "", jobId: "", status: "", from: "", to: "" };
 
 const field =
-  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 const caption = "mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500";
 const card = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
@@ -162,7 +162,7 @@ export default function HeatmapPage() {
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Account</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-700">Account</p>
           <h1 className="text-2xl font-bold text-slate-900">Application Heatmap</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500">Where job applications come from across Bangladesh&apos;s 8 divisions and 64 districts.</p>
         </div>
@@ -190,7 +190,7 @@ export default function HeatmapPage() {
               type="button"
               disabled={exporting !== null}
               onClick={() => void exportFile(format, scope)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:border-indigo-200 hover:text-indigo-700 disabled:opacity-50"
+              className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-semibold text-slate-700 hover:border-primary-200 hover:text-primary-700 disabled:opacity-50"
             >
               {exporting === `${format}-${scope}` ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {label}
             </button>
@@ -263,7 +263,7 @@ export default function HeatmapPage() {
         </label>
         {hasFilters && (
           <div className="sm:col-span-2 lg:col-span-4 xl:col-span-8">
-            <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline">
+            <button type="button" onClick={() => setFilters(emptyFilters)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline">
               <FilterX size={15} /> Clear filters
             </button>
           </div>
@@ -284,7 +284,7 @@ export default function HeatmapPage() {
             <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-500"><Icon size={14} /> {label}</p>
             <p className="mt-1 truncate text-2xl font-bold text-slate-900">{value}</p>
             {action ? (
-              <button type="button" onClick={action} className="text-xs font-semibold text-indigo-700 hover:underline">{note} — view</button>
+              <button type="button" onClick={action} className="text-xs font-semibold text-primary-700 hover:underline">{note} — view</button>
             ) : (
               <p className="text-xs text-slate-500">{note}</p>
             )}
@@ -330,7 +330,7 @@ export default function HeatmapPage() {
                     type="button"
                     onClick={() => d.count && setSelected(d.name)}
                     disabled={!d.count}
-                    className={`flex w-full items-center gap-3 px-5 py-2.5 text-left ${d.count ? "hover:bg-slate-50" : "cursor-default"} ${selected === d.name ? "bg-indigo-50/60" : ""}`}
+                    className={`flex w-full items-center gap-3 px-5 py-2.5 text-left ${d.count ? "hover:bg-slate-50" : "cursor-default"} ${selected === d.name ? "bg-primary-50/60" : ""}`}
                   >
                     <span className="w-6 shrink-0 text-right text-xs font-bold tabular-nums text-slate-400">{d.count ? i + 1 : "–"}</span>
                     <span className="min-w-0 flex-1">
@@ -343,7 +343,7 @@ export default function HeatmapPage() {
                         </span>
                       </span>
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-slate-100">
-                        <span className="block h-full rounded-full bg-[#256abf]" style={{ width: `${maxDistrict ? (d.count / maxDistrict) * 100 : 0}%` }} />
+                        <span className="block h-full rounded-full bg-[var(--map-5)]" style={{ width: `${maxDistrict ? (d.count / maxDistrict) * 100 : 0}%` }} />
                       </span>
                     </span>
                   </button>
@@ -354,7 +354,7 @@ export default function HeatmapPage() {
             <p className="px-5 py-10 text-center text-sm text-slate-500">{loading ? "Loading…" : "No located applications match these filters."}</p>
           )}
           {stats && (
-            <button type="button" onClick={() => setShowAll((v) => !v)} className="border-t border-slate-100 px-5 py-3 text-left text-xs font-semibold text-indigo-700 hover:bg-slate-50">
+            <button type="button" onClick={() => setShowAll((v) => !v)} className="border-t border-slate-100 px-5 py-3 text-left text-xs font-semibold text-primary-700 hover:bg-slate-50">
               {showAll ? "Show districts with applications only" : "Show all 64 districts"}
             </button>
           )}
@@ -372,7 +372,7 @@ export default function HeatmapPage() {
                     {d.name} <span className="block text-xs font-normal text-slate-400">{d.bn}</span>
                   </span>
                   <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                    <span className="block h-full rounded-full bg-[#256abf]" style={{ width: `${(d.count / maxDivision) * 100}%` }} />
+                    <span className="block h-full rounded-full bg-[var(--map-5)]" style={{ width: `${(d.count / maxDivision) * 100}%` }} />
                   </span>
                   <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums text-slate-900">
                     {d.count.toLocaleString()} <span className="text-xs font-normal text-slate-500">{d.count ? share(d.count) : ""}</span>

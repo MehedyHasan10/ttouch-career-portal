@@ -48,7 +48,7 @@ import {
 } from "lucide-react";
 
 const field =
-  "mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "mt-1.5 block h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 
 const fieldLabel =
   "block text-xs font-semibold uppercase tracking-wide text-slate-500";
@@ -387,11 +387,11 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-8 text-white shadow-xl shadow-slate-200/60 md:px-9">
-          <div className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
 
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-indigo-300">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-primary-300">
                 Recruitment / Opportunity management
               </p>
 
@@ -427,7 +427,7 @@ export default function Page() {
 
                     ?.scrollIntoView({ behavior: "smooth" });
                 }}
-                className="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-500 px-4 text-sm font-semibold hover:bg-indigo-400"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-600 px-4 text-sm font-semibold hover:bg-primary-700"
               >
                 <FilePlus2 size={17} /> Create job
               </button>
@@ -688,7 +688,7 @@ export default function Page() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-700 px-6 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-primary-700 px-6 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Send size={16} />{" "}
                   {submitting
@@ -725,7 +725,7 @@ export default function Page() {
 
                   setStatus("ALL");
                 }}
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
               >
                 <FilterX size={16} /> Clear filters
               </button>
@@ -881,7 +881,7 @@ export default function Page() {
 
                       {readShifts(job.shifts).length > 0 && (
                         <span
-                          className="mt-1 block text-xs text-indigo-700"
+                          className="mt-1 block text-xs text-primary-700"
                           title={readShifts(job.shifts).map(formatShift).join(", ")}
                         >
                           {readShifts(job.shifts).length} shift
@@ -901,7 +901,7 @@ export default function Page() {
                     <td className="px-5 py-4">
                       <select
                         aria-label={`Change status for ${job.title}`}
-                        className="h-10 min-w-[155px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                        className="h-10 min-w-[155px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-primary-400"
                         value={String(job.status || "DRAFT")}
                         disabled={updatingId === String(job.id)}
                         onChange={(e) =>
@@ -923,7 +923,7 @@ export default function Page() {
                           title="Preview job"
                           aria-label={`Preview ${job.title}`}
                           onClick={() => setPreviewJob(job)}
-                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:border-indigo-200 hover:text-indigo-700"
+                          className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:border-primary-200 hover:text-primary-700"
                         >
                           <Eye size={16} />
                         </button>
@@ -932,7 +932,7 @@ export default function Page() {
                           type="button"
                           title="Edit job"
                           onClick={() => startEdit(job)}
-                          className="rounded-lg border border-indigo-200 bg-indigo-50 p-2 text-indigo-700"
+                          className="rounded-lg border border-primary-200 bg-primary-50 p-2 text-primary-700"
                         >
                           <Pencil size={16} />
                         </button>

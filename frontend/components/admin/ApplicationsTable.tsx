@@ -37,7 +37,7 @@ export default function ApplicationsTable({
               <td className="px-4 py-4">
                 {app.job?.title || "—"}
                 {app.shift && (
-                  <span className="mt-1 block text-xs font-medium text-indigo-700">
+                  <span className="mt-1 block text-xs font-medium text-primary-700">
                     Shift: {app.shift}
                   </span>
                 )}
@@ -65,7 +65,7 @@ export default function ApplicationsTable({
               <td className="px-4 py-4">
                 {app.resume?.id ? (
                   <a
-                    className="font-semibold text-violet-700 hover:underline"
+                    className="font-semibold text-primary-700 hover:underline"
                     href={`${API}/api/resumes/${app.resume.id}/download`}
                     target="_blank"
                     rel="noopener noreferrer"

@@ -40,18 +40,18 @@ export default function Home() {
     <div className="mx-auto max-w-6xl space-y-8 pb-12 sm:space-y-12">
       {/* HERO */}
       <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-5 py-10 text-white sm:px-7 sm:py-14 md:px-14 md:py-20">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-96 w-96 rounded-full bg-indigo-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-20 h-72 w-72 rounded-full bg-violet-500/10 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-24 h-96 w-96 rounded-full bg-primary-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-24 left-20 h-72 w-72 rounded-full bg-primary-400/10 blur-3xl" />
 
         <div className="relative max-w-3xl">
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest sm:mb-7 sm:px-4 sm:py-2 sm:text-xs text-indigo-200">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-widest sm:mb-7 sm:px-4 sm:py-2 sm:text-xs text-primary-200">
             <Sparkles size={15} />
             Welcome to TTouch Careers
           </div>
 
           <h1 className="text-[2.15rem] font-extrabold leading-tight tracking-tight sm:text-4xl md:text-6xl">
             Grow your career
-            <span className="block text-indigo-300">
+            <span className="block text-primary-300">
               with TTouch.
             </span>
           </h1>
@@ -65,7 +65,7 @@ export default function Home() {
           <div className="mt-8 flex flex-col gap-3 sm:mt-9 sm:flex-row sm:flex-wrap">
             <Link
               href="/jobs"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-indigo-500"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-primary-700"
             >
               Explore Open Positions
               <ArrowRight size={18} />
@@ -84,7 +84,7 @@ export default function Home() {
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <CheckCircle2
                 size={17}
-                className="text-indigo-300"
+                className="text-primary-300"
               />
               Online Applications
             </div>
@@ -92,7 +92,7 @@ export default function Home() {
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <CalendarCheck
                 size={17}
-                className="text-indigo-300"
+                className="text-primary-300"
               />
               Recruitment Updates
             </div>
@@ -100,7 +100,7 @@ export default function Home() {
             <div className="flex items-center gap-2 text-sm text-slate-300">
               <UsersRound
                 size={17}
-                className="text-indigo-300"
+                className="text-primary-300"
               />
               Career Opportunities
             </div>
@@ -111,7 +111,7 @@ export default function Home() {
       {/* RECRUITMENT PROCESS */}
       <section className="space-y-7">
         <div className="text-center">
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary-700">
             Your Career Journey
           </p>
 
@@ -133,10 +133,10 @@ export default function Home() {
             return (
               <article
                 key={feature.title}
-                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 transition hover:border-indigo-200 hover:shadow-md"
+                className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7 transition hover:border-primary-200 hover:shadow-md"
               >
                 <div className="flex items-start justify-between">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700 transition group-hover:bg-indigo-100">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 transition group-hover:bg-primary-100">
                     <Icon size={26} />
                   </div>
 
@@ -161,7 +161,7 @@ export default function Home() {
       {/* TALENT POOL CTA */}
       <section className="grid items-center gap-8 rounded-3xl border border-slate-200 bg-white px-5 py-8 shadow-sm sm:px-7 sm:py-10 md:grid-cols-[1fr_auto] md:px-10">
         <div>
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700">
             <FileText size={14} />
             Future Opportunities
           </div>
@@ -179,7 +179,7 @@ export default function Home() {
 
         <Link
           href="/talent-pool"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-indigo-800"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-primary-800"
         >
           Submit Your CV
           <ArrowRight size={18} />
@@ -188,7 +188,7 @@ export default function Home() {
 
       {/* TEAM CTA */}
       <section className="rounded-3xl bg-slate-950 px-5 py-8 text-center text-white sm:px-7 sm:py-10 md:px-12 md:py-14">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-indigo-300">
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-white/10 text-primary-300">
           <UsersRound size={27} />
         </div>
 

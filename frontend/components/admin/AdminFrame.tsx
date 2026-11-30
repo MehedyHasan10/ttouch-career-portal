@@ -104,7 +104,7 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
     const count = section ? (summary?.sections[section] ?? 0) : 0;
     return (
       <Link key={href} href={href} onClick={() => setMobileOpen(false)} aria-current={selected ? "page" : undefined}
-        className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${selected ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+        className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${selected ? "bg-primary-50 text-primary-700 ring-1 ring-primary-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
         <Icon size={18} strokeWidth={selected ? 2.3 : 1.9} className="shrink-0" />
         <span className="flex-1">{label}</span>
         {count > 0 && (
@@ -112,7 +112,7 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
             {count > 99 ? "99+" : count}
           </span>
         )}
-        {selected && !count && <ChevronRight size={15} className="text-indigo-500" />}
+        {selected && !count && <ChevronRight size={15} className="text-primary-500" />}
       </Link>
     );
   }
@@ -121,7 +121,7 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
     <div className="flex h-full min-h-0 flex-col bg-white">
       <div className="flex h-20 shrink-0 items-center justify-between border-b border-slate-100 px-5">
         <Link href="/admin" onClick={() => setMobileOpen(false)} className="flex min-w-0 items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-indigo-700 text-xl font-extrabold text-white shadow-lg shadow-indigo-200">T</span>
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary-700 text-xl font-extrabold text-white shadow-lg shadow-primary-200">T</span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-extrabold tracking-tight text-slate-900">TTouch Careers</span>
             <span className="block text-[11px] text-slate-500">Recruitment workspace</span>

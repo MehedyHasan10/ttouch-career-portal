@@ -10,7 +10,7 @@ import {
 } from "@/lib/shifts";
 
 const input =
-  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 
 export default function JobShiftsEditor({
   enabled,
@@ -43,7 +43,7 @@ export default function JobShiftsEditor({
     <div className="rounded-xl border border-slate-200 p-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="rounded-lg bg-indigo-50 p-2 text-indigo-700">
+          <span className="rounded-lg bg-primary-50 p-2 text-primary-700">
             <Clock3 size={18} />
           </span>
           <div>
@@ -59,7 +59,7 @@ export default function JobShiftsEditor({
           aria-checked={enabled}
           aria-label="Enable shifts"
           onClick={toggle}
-          className={`relative h-6 w-11 shrink-0 rounded-full transition ${enabled ? "bg-indigo-600" : "bg-slate-300"}`}
+          className={`relative h-6 w-11 shrink-0 rounded-full transition ${enabled ? "bg-primary-600" : "bg-slate-300"}`}
         >
           <span
             className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${enabled ? "left-[22px]" : "left-0.5"}`}
@@ -124,7 +124,7 @@ export default function JobShiftsEditor({
               type="button"
               disabled={full}
               onClick={() => onChange([...shifts, { id: newShiftId(), name: "", start: "09:00", end: "17:00" }])}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-50"
             >
               <Plus size={14} /> Add custom shift
             </button>
@@ -134,7 +134,7 @@ export default function JobShiftsEditor({
                 type="button"
                 disabled={full}
                 onClick={() => onChange([...shifts, { id: newShiftId(), ...preset }])}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-indigo-300 disabled:opacity-50"
+                className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:border-primary-300 disabled:opacity-50"
               >
                 + {preset.name} ({formatShiftTime(preset)})
               </button>

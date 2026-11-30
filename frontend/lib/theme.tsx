@@ -7,15 +7,21 @@ import { request } from "@/lib/api";
 // The choice lives in localStorage, and in the account when signed in. The
 // inline script in app/layout.tsx applies it before the first paint.
 
-export type ThemePreference = "system" | "light" | "dark" | "midnight" | "soft";
+export type ThemePreference = "system" | "light" | "dark" | "soft" | "nature" | "ocean";
 export type ResolvedTheme = Exclude<ThemePreference, "system">;
 
 export const THEME_STORAGE_KEY = "ttouch-theme";
-const PREFERENCES: ThemePreference[] = ["system", "light", "dark", "midnight", "soft"];
-const DARK_THEMES: ResolvedTheme[] = ["dark", "midnight"];
+const PREFERENCES: ThemePreference[] = ["system", "light", "dark", "soft", "nature", "ocean"];
+const DARK_THEMES: ResolvedTheme[] = ["dark", "ocean"];
+// Themes that were renamed or retired, and what replaces them.
+const RETIRED: Record<string, ThemePreference> = { midnight: "dark" };
 
 export const isThemePreference = (value: unknown): value is ThemePreference =>
   typeof value === "string" && (PREFERENCES as string[]).includes(value);
+
+/** A stored theme value as a current preference (retired themes mapped, unknown ones dropped). */
+export const toThemePreference = (value: unknown): ThemePreference | null =>
+  isThemePreference(value) ? value : typeof value === "string" && Object.prototype.hasOwnProperty.call(RETIRED, value) ? RETIRED[value] : null;
 
 const systemTheme = (): ResolvedTheme =>
   typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -23,7 +29,7 @@ const systemTheme = (): ResolvedTheme =>
 const resolve = (preference: ThemePreference): ResolvedTheme => (preference === "system" ? systemTheme() : preference);
 
 /** Script run in <head> before the page paints, so there is no theme flash. */
-export const themeInitScript = `(function(){try{var p=localStorage.getItem("${THEME_STORAGE_KEY}");if(["system","light","dark","midnight","soft"].indexOf(p)<0)p="system";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;var d=document.documentElement;d.setAttribute("data-theme",r);d.setAttribute("data-theme-preference",p);d.style.colorScheme=(r==="dark"||r==="midnight")?"dark":"light";}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var p=localStorage.getItem("${THEME_STORAGE_KEY}");var o=${JSON.stringify(RETIRED)};if(p&&o.hasOwnProperty(p))p=o[p];if(${JSON.stringify(PREFERENCES)}.indexOf(p)<0)p="system";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;var d=document.documentElement;d.setAttribute("data-theme",r);d.setAttribute("data-theme-preference",p);d.style.colorScheme=${JSON.stringify(DARK_THEMES)}.indexOf(r)<0?"light":"dark";}catch(e){}})();`;
 
 function apply(resolved: ResolvedTheme, preference: ThemePreference, animate: boolean) {
   const root = document.documentElement;
@@ -72,7 +78,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       stored = null;
     }
-    const initial = isThemePreference(stored) ? stored : "system";
+    const initial = toThemePreference(stored) ?? "system";
+    if (initial !== stored) {
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, initial);
+      } catch {
+        // Storage unavailable.
+      }
+    }
     const shown = resolve(initial);
     setPreference(initial);
     setResolved(shown);
@@ -92,7 +105,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Keep other tabs in step.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === THEME_STORAGE_KEY && isThemePreference(e.newValue)) activate(e.newValue, true);
+      const next = e.key === THEME_STORAGE_KEY ? toThemePreference(e.newValue) : null;
+      if (next) activate(next, true);
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);

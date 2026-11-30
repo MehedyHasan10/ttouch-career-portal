@@ -67,14 +67,14 @@ export default function Reviews() {
       <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px]">
         <input
           aria-label="Search attempts"
-          className="h-11 rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+          className="h-11 rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search candidate name, email or exam title..."
         />
         <select
           aria-label="Filter by review status"
-          className="h-11 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+          className="h-11 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
           value={status}
           onChange={(e) => setStatus(e.target.value)}
         >

@@ -117,7 +117,7 @@ function validate(
 }
 
 const inputClass = (error?: string) =>
-  `w-full rounded-xl border bg-white px-3 py-3 text-sm outline-none focus:border-indigo-400 disabled:bg-slate-50 ${
+  `w-full rounded-xl border bg-white px-3 py-3 text-sm outline-none focus:border-primary-400 disabled:bg-slate-50 ${
     error ? "border-rose-300" : "border-slate-200"
   }`;
 
@@ -463,7 +463,7 @@ export default function JobDetails() {
 
         <Link
           href="/jobs"
-          className="mt-6 inline-flex rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white"
+          className="mt-6 inline-flex rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white"
         >
           Browse available jobs
         </Link>
@@ -483,14 +483,14 @@ export default function JobDetails() {
     <div className="mx-auto max-w-6xl space-y-6 pb-12">
       <Link
         href="/jobs"
-        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-indigo-700"
+        className="inline-flex items-center gap-2 text-sm font-medium text-slate-600 hover:text-primary-700"
       >
         <ArrowLeft size={16} />
         Back to jobs
       </Link>
 
       <section className="rounded-3xl bg-slate-950 px-7 py-9 text-white">
-        <div className="flex items-center gap-2 text-sm text-indigo-300">
+        <div className="flex items-center gap-2 text-sm text-primary-300">
           <Building2 size={16} />
           {job.department?.name || "General"}
         </div>
@@ -516,11 +516,11 @@ export default function JobDetails() {
 
         {jobShifts.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <Clock3 size={16} className="text-indigo-300" />
+            <Clock3 size={16} className="text-primary-300" />
             {jobShifts.map((shift) => (
               <span
                 key={shift.id}
-                className="rounded-lg bg-indigo-500/20 px-2.5 py-1 text-xs font-medium text-indigo-100"
+                className="rounded-lg bg-primary-500/20 px-2.5 py-1 text-xs font-medium text-primary-100"
               >
                 {formatShift(shift)}
               </span>
@@ -585,7 +585,7 @@ export default function JobDetails() {
             <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
               <Link
                 href="/dashboard/applications"
-                className="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800"
+                className="rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-800"
               >
                 View my applications
               </Link>
@@ -622,7 +622,7 @@ export default function JobDetails() {
             )}
 
             {restoredNotice && (
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">
+              <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-800">
                 {restoredNotice}
               </div>
             )}
@@ -722,10 +722,10 @@ export default function JobDetails() {
                         key={shift.id}
                         className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
                           selected
-                            ? "border-indigo-400 bg-indigo-50"
+                            ? "border-primary-400 bg-primary-50"
                             : errors.shiftId
                               ? "border-rose-300"
-                              : "border-slate-200 hover:border-indigo-200"
+                              : "border-slate-200 hover:border-primary-200"
                         } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
                       >
                         <input
@@ -735,7 +735,7 @@ export default function JobDetails() {
                           checked={selected}
                           disabled={disabled}
                           onChange={() => update("shiftId", shift.id)}
-                          className="accent-indigo-700"
+                          className="accent-primary-700"
                         />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-slate-800">
@@ -809,8 +809,8 @@ export default function JobDetails() {
                         key={resume.id}
                         className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
                           selected
-                            ? "border-indigo-400 bg-indigo-50"
-                            : "border-slate-200 hover:border-indigo-200"
+                            ? "border-primary-400 bg-primary-50"
+                            : "border-slate-200 hover:border-primary-200"
                         } ${disabled ? "cursor-not-allowed opacity-60" : ""}`}
                       >
                         <input
@@ -823,7 +823,7 @@ export default function JobDetails() {
                             update("resumeId", resume.id);
                             update("file", null);
                           }}
-                          className="accent-indigo-700"
+                          className="accent-primary-700"
                         />
                         <span className="min-w-0 flex-1 truncate text-slate-800">
                           {resume.originalName}
@@ -856,7 +856,7 @@ export default function JobDetails() {
               <div className={`rounded-xl border border-dashed p-4 ${errors.cv ? "border-rose-300" : "border-slate-300"}`}>
                 <Upload
                   size={22}
-                  className="mb-3 text-indigo-600"
+                  className="mb-3 text-primary-600"
                 />
 
                 {values.file ? (
@@ -921,7 +921,7 @@ export default function JobDetails() {
             <button
               type="submit"
               disabled={busy || !canApply}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? (
                 <>

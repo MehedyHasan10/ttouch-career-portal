@@ -43,7 +43,7 @@ type BulkResult = {
 };
 
 const field =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 const caption = "mb-1.5 block text-sm font-semibold text-slate-700";
 
 const EMAIL_STYLES: Record<string, string> = {
@@ -153,7 +153,7 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-violet-700">Recruitment Management</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-widest text-primary-700">Recruitment Management</p>
           <h1 className="text-3xl font-bold text-slate-900">Interviews</h1>
           <p className="mt-1 text-sm text-slate-500">
             Invite candidates who passed their exam. Each one receives the meeting link and the time they can join.
@@ -171,8 +171,8 @@ export default function Page() {
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-                  <Users size={17} className="text-indigo-600" /> Candidates
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs text-indigo-700">{selected.length}</span>
+                  <Users size={17} className="text-primary-600" /> Candidates
+                  <span className="rounded-full bg-primary-50 px-2 py-0.5 text-xs text-primary-700">{selected.length}</span>
                 </h3>
                 <div className="flex gap-2">
                   {selected.length > 0 && (
@@ -183,7 +183,7 @@ export default function Page() {
                   <button
                     type="button"
                     onClick={() => setPicking(true)}
-                    className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                    className="inline-flex items-center gap-2 rounded-xl border border-primary-200 bg-primary-50 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100"
                   >
                     <UserPlus size={16} /> Select candidates
                   </button>
@@ -196,7 +196,7 @@ export default function Page() {
                     const at = slotFor(i);
                     return (
                       <li key={s.id} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-xs font-bold text-indigo-700">{i + 1}</span>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-xs font-bold text-primary-700">{i + 1}</span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-slate-900">{s.name}</p>
                           <p className="truncate text-xs text-slate-500">{s.email} · {s.job}</p>
@@ -227,7 +227,7 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={() => setPicking(true)}
-                  className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 px-6 py-10 text-center text-sm text-slate-500 hover:border-indigo-300 hover:text-indigo-700"
+                  className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 px-6 py-10 text-center text-sm text-slate-500 hover:border-primary-300 hover:text-primary-700"
                 >
                   <UserPlus size={26} />
                   <span className="font-semibold">Select candidates who passed the exam</span>
@@ -275,7 +275,7 @@ export default function Page() {
               </label>
 
               {start && selected.length > 0 && (
-                <p className="flex items-start gap-2 rounded-xl bg-indigo-50/70 p-3 text-sm text-indigo-900">
+                <p className="flex items-start gap-2 rounded-xl bg-primary-50/70 p-3 text-sm text-primary-900">
                   <CalendarClock size={17} className="mt-0.5 shrink-0" />
                   <span>
                     {selected.length} candidate{selected.length === 1 ? "" : "s"} on {dateTime(start)}
@@ -287,7 +287,7 @@ export default function Page() {
               <button
                 type="submit"
                 disabled={!selected.length || sending}
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Send size={16} /> Schedule & send invitations ({selected.length})
               </button>
@@ -326,7 +326,7 @@ export default function Page() {
                   role="tab"
                   aria-selected={when === value}
                   onClick={() => setWhen(value)}
-                  className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${when === value ? "bg-white text-indigo-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
+                  className={`rounded-lg px-3.5 py-1.5 text-sm font-semibold transition ${when === value ? "bg-white text-primary-700 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}
                 >
                   {value === "UPCOMING" ? "Upcoming" : "Past"} <span className="text-xs text-slate-400">{counts?.[value] ?? ""}</span>
                 </button>
@@ -367,7 +367,7 @@ export default function Page() {
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={mediaUrl(candidate.imageUrl)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                           ) : (
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-bold text-primary-700">
                               {candidate.name.charAt(0).toUpperCase()}
                             </span>
                           )}
@@ -386,7 +386,7 @@ export default function Page() {
                       </td>
                       <td className="max-w-[220px] px-3 py-3 text-xs">
                         {interview.meetingUrl ? (
-                          <a href={interview.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all font-semibold text-indigo-700 hover:underline">
+                          <a href={interview.meetingUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 break-all font-semibold text-primary-700 hover:underline">
                             <ExternalLink size={13} className="shrink-0" /> Join link
                           </a>
                         ) : (
@@ -445,7 +445,7 @@ export default function Page() {
               <button type="button" disabled={sending} onClick={() => setConfirming(false)} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
                 Back
               </button>
-              <button type="button" disabled={sending} onClick={() => void send()} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+              <button type="button" disabled={sending} onClick={() => void send()} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
                 {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Yes, send invitations
               </button>
             </div>

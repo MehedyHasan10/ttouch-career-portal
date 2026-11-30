@@ -37,7 +37,7 @@ const ATTEMPT_LABELS: Record<string, string> = {
 };
 
 const field =
-  "h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 
 const when = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
@@ -89,14 +89,14 @@ export default function InvitationHistoryModal({
       onClose={onClose}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" onClick={() => void list.refresh()} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-700">
+          <button type="button" onClick={() => void list.refresh()} className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-primary-700">
             <RefreshCw size={15} className={list.loading ? "animate-spin" : ""} /> Refresh
           </button>
           <button
             type="button"
             disabled={!counts?.FAILED || busy !== null}
             onClick={() => void resend()}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
           >
             {busy === "all" ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
             Resend all failed ({counts?.FAILED ?? 0})
@@ -158,7 +158,7 @@ export default function InvitationHistoryModal({
                       type="button"
                       disabled={busy !== null}
                       onClick={() => void resend([inv.id])}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-indigo-200 hover:text-indigo-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-200 hover:text-primary-700 disabled:opacity-50"
                     >
                       {busy === inv.id ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} Resend
                     </button>

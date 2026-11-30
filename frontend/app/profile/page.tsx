@@ -73,7 +73,7 @@ function validate(form: FormState): Errors {
 }
 
 const fieldClass = (error?: string) =>
-  `w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:bg-slate-50 ${
+  `w-full rounded-xl border bg-white px-3.5 py-3 text-sm text-slate-900 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50 disabled:bg-slate-50 ${
     error ? "border-rose-300" : "border-slate-200"
   }`;
 
@@ -345,7 +345,7 @@ export default function Profile() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-6 py-3 text-sm font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
             {saving ? "Saving..." : "Save changes"}

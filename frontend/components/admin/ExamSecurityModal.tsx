@@ -60,7 +60,7 @@ export default function ExamSecurityModal({ exam, onClose }: { exam: { id: strin
           <button type="button" onClick={onClose} disabled={saving} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">
             Cancel
           </button>
-          <button type="button" onClick={() => void save()} disabled={saving || !policy} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+          <button type="button" onClick={() => void save()} disabled={saving || !policy} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save
           </button>
         </div>
@@ -80,7 +80,7 @@ export default function ExamSecurityModal({ exam, onClose }: { exam: { id: strin
               ].map((option) => (
                 <label
                   key={String(option.value)}
-                  className={`cursor-pointer rounded-xl border p-4 ${useGlobal === option.value ? "border-indigo-400 bg-indigo-50/60" : "border-slate-200 hover:border-indigo-200"}`}
+                  className={`cursor-pointer rounded-xl border p-4 ${useGlobal === option.value ? "border-primary-400 bg-primary-50/60" : "border-slate-200 hover:border-primary-200"}`}
                 >
                   <span className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                     <input
@@ -91,7 +91,7 @@ export default function ExamSecurityModal({ exam, onClose }: { exam: { id: strin
                         setUseGlobal(option.value);
                         if (option.value) setPolicy(global);
                       }}
-                      className="accent-indigo-600"
+                      className="accent-primary-600"
                     />
                     {option.title}
                   </span>

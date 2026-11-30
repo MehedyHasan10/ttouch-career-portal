@@ -43,7 +43,7 @@ export default function ApplicationList({
         <p className="mt-2 text-sm text-slate-500">Start exploring available opportunities.</p>
         <Link
           href="/jobs"
-          className="mt-5 inline-flex rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700"
+          className="mt-5 inline-flex rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
         >
           Explore Jobs
         </Link>
@@ -62,7 +62,7 @@ export default function ApplicationList({
             {application.job ? (
               <Link
                 href={`/jobs/${application.job.id}`}
-                className="font-semibold text-slate-900 hover:text-indigo-700"
+                className="font-semibold text-slate-900 hover:text-primary-700"
               >
                 {application.job.title}
               </Link>
@@ -104,7 +104,7 @@ export default function ApplicationList({
               <button
                 type="button"
                 onClick={() => onPreview(application.resume!)}
-                className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:underline"
+                className="mt-2 inline-flex max-w-full items-center gap-1.5 text-xs font-semibold text-primary-700 hover:underline"
               >
                 <Eye size={13} className="shrink-0" />
                 <span className="truncate">CV: {application.resume.originalName}</span>

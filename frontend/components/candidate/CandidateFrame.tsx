@@ -100,8 +100,8 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
                 compact ? "justify-center" : ""
               } ${
                 active
-                  ? "bg-indigo-700 text-white shadow-sm"
-                  : "text-slate-600 hover:bg-indigo-50 hover:text-indigo-700"
+                  ? "bg-primary-700 text-white shadow-sm"
+                  : "text-slate-600 hover:bg-primary-50 hover:text-primary-700"
               }`}
             >
               <Icon size={19} className="shrink-0" />
@@ -150,7 +150,7 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
           >
             {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
           </button>
-          <Link href="/dashboard" className="text-lg font-extrabold text-brand-700">
+          <Link href="/dashboard" className="text-lg font-extrabold text-primary-700">
             TTouch <span className="font-normal text-slate-600">Careers</span>
           </Link>
         </div>
@@ -193,7 +193,7 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
             <div className="absolute inset-0 bg-slate-950/50" onClick={() => setMobileOpen(false)} />
             <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
               <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
-                <span className="text-lg font-extrabold text-brand-700">
+                <span className="text-lg font-extrabold text-primary-700">
                   TTouch <span className="font-normal text-slate-600">Careers</span>
                 </span>
                 <button

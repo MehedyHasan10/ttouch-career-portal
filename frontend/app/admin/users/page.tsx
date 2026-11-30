@@ -90,10 +90,10 @@ const SORT_OPTIONS = [
 type SortOption = (typeof SORT_OPTIONS)[number]["value"];
 
 const field =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 
 const iconButton =
-  "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 disabled:opacity-40";
+  "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-primary-200 hover:text-primary-700 disabled:opacity-40";
 
 // Rendered into <body> so the overlay covers the whole window, including the
 // admin sidebar and sticky header, and the page behind it can't scroll.
@@ -200,7 +200,7 @@ function StaffFormModal({ user, onClose, onSaved }: { user: User | null; onClose
               onChange={(e) => setValues({ ...values, password: e.target.value })} />
             <button type="button" onClick={() => setShowPassword((v) => !v)}
               aria-label={showPassword ? "Hide password" : "Show password"}
-              className="absolute right-3 top-2.5 p-1 text-slate-500 hover:text-indigo-700">
+              className="absolute right-3 top-2.5 p-1 text-slate-500 hover:text-primary-700">
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
@@ -216,7 +216,7 @@ function StaffFormModal({ user, onClose, onSaved }: { user: User | null; onClose
             Cancel
           </button>
           <button type="submit" disabled={busy}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50">
+            className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-800 disabled:opacity-50">
             {busy && <RefreshCw size={15} className="animate-spin" />}
             {user ? "Save changes" : "Create account"}
           </button>
@@ -340,7 +340,7 @@ export default function UsersPage() {
           </button>
           {isStaffTab && (
             <button type="button" onClick={() => setEditing("new")}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800">
+              className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-800">
               <Plus size={17} /> Add staff
             </button>
           )}
@@ -354,11 +354,11 @@ export default function UsersPage() {
             <button key={id} type="button" role="tab" aria-selected={selected}
               onClick={() => { setTab(id); setRoleFilter("ALL"); }}
               className={`-mb-px inline-flex items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
-                selected ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"
+                selected ? "border-primary-600 text-primary-700" : "border-transparent text-slate-500 hover:text-slate-800"
               }`}>
               <Icon size={17} />
               {label}
-              <span className={`rounded-full px-2 py-0.5 text-xs ${selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>
+              <span className={`rounded-full px-2 py-0.5 text-xs ${selected ? "bg-primary-50 text-primary-700" : "bg-slate-100 text-slate-600"}`}>
                 {counts?.[id] ?? "–"}
               </span>
             </button>
@@ -464,7 +464,7 @@ export default function UsersPage() {
                       </td>
                       <td className="px-4 py-3">
                         {device ? (
-                          <button type="button" onClick={() => setDevices(u)} className="text-left hover:text-indigo-700">
+                          <button type="button" onClick={() => setDevices(u)} className="text-left hover:text-primary-700">
                             <p className="font-medium text-slate-800">
                               {device.browser} · {device.os}
                             </p>
@@ -472,7 +472,7 @@ export default function UsersPage() {
                               {device.deviceType} · {device.ipAddress || "Unknown IP"} · {timeAgo(device.lastSeenAt)}
                             </p>
                             {u.sessions.length > 1 && (
-                              <p className="text-xs font-semibold text-indigo-700">+{u.sessions.length - 1} more</p>
+                              <p className="text-xs font-semibold text-primary-700">+{u.sessions.length - 1} more</p>
                             )}
                           </button>
                         ) : (
@@ -542,7 +542,7 @@ export default function UsersPage() {
 
       {devices && (
         <Modal title={`${devices.name}'s devices`} onClose={() => setDevices(null)}>
-          <p className="mb-4 flex items-start gap-2 rounded-xl bg-indigo-50 p-3 text-xs text-indigo-800">
+          <p className="mb-4 flex items-start gap-2 rounded-xl bg-primary-50 p-3 text-xs text-primary-800">
             <ShieldCheck size={15} className="mt-px shrink-0" />
             {devices.role === "CANDIDATE"
               ? "Candidates can be signed in on one device at a time. A new sign-in ends the previous one."
@@ -578,7 +578,7 @@ export default function UsersPage() {
           <label className="mt-4 block text-sm font-semibold text-slate-700">
             Reason (optional, visible to admins only)
             <textarea rows={3} maxLength={500} value={banReason} onChange={(e) => setBanReason(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50" />
+              className="mt-1.5 w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50" />
           </label>
           <div className="mt-5 flex justify-end gap-2">
             <button type="button" onClick={() => setBanning(null)}

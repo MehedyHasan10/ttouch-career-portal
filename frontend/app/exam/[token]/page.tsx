@@ -478,7 +478,7 @@ export default function ExamPage() {
         <AlertCircle size={36} className="mx-auto text-rose-600" />
         <h1 className="mt-4 text-xl font-bold text-slate-900">Unable to open this exam</h1>
         <p className="mt-2 text-sm text-slate-600">{error || "The exam is unavailable."}</p>
-        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">
+        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white">
           Go to dashboard
         </Link>
       </Centered>
@@ -496,7 +496,7 @@ export default function ExamPage() {
         <h1 className="mt-4 text-2xl font-bold text-slate-900">{message.title}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-600">{message.body}</p>
         <p className="mt-1 text-sm text-slate-500">{info.title}</p>
-        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">
+        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white">
           Go to dashboard
         </Link>
       </Centered>
@@ -520,7 +520,7 @@ export default function ExamPage() {
               sessionRef.current = null;
               setPhase("intro");
             }}
-            className="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white"
+            className="rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white"
           >
             Continue on this device
           </button>
@@ -554,7 +554,7 @@ export default function ExamPage() {
       <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-12">
         <div className="mx-auto max-w-2xl space-y-5">
           <section className="rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-300">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-300">
               <BookOpen size={15} /> TTouch Online Assessment
             </p>
             <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{info.title}</h1>
@@ -584,7 +584,7 @@ export default function ExamPage() {
             <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
               {rules.map((rule) => (
                 <li key={rule} className="flex gap-2">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-primary-500" />
                   {rule}
                 </li>
               ))}
@@ -599,14 +599,14 @@ export default function ExamPage() {
           ) : (
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <label className="flex items-start gap-3 text-sm text-slate-700">
-                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 accent-indigo-600" />
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 accent-primary-600" />
                 I have read the rules and will complete the exam myself without leaving this screen.
               </label>
               <button
                 type="button"
                 disabled={!agreed || starting}
                 onClick={() => void start()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {starting ? <Loader2 size={17} className="animate-spin" /> : policy?.requireFullscreen && canFullscreen ? <Maximize size={17} /> : <Send size={17} />}
                 {resuming ? "Resume exam" : "Start exam"}
@@ -650,13 +650,13 @@ export default function ExamPage() {
           <div
             role="timer"
             aria-live="off"
-            className={`flex items-center gap-2 rounded-xl px-3 py-2 font-mono text-lg font-bold tabular-nums ${lowTime ? "bg-rose-50 text-rose-700" : "bg-indigo-50 text-indigo-700"}`}
+            className={`flex items-center gap-2 rounded-xl px-3 py-2 font-mono text-lg font-bold tabular-nums ${lowTime ? "bg-rose-50 text-rose-700" : "bg-primary-50 text-primary-700"}`}
           >
             <Clock3 size={18} /> {formatClock(remaining)}
           </div>
         </div>
         <div className="h-1 bg-slate-100">
-          <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+          <div className="h-full bg-primary-600 transition-all" style={{ width: `${progress}%` }} />
         </div>
       </header>
 
@@ -670,7 +670,7 @@ export default function ExamPage() {
         {question && (
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+              <span className="rounded-full bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700">
                 Question {current + 1} of {total}
               </span>
               <span className="text-sm font-semibold text-slate-500">{question.marks} marks</span>
@@ -685,7 +685,7 @@ export default function ExamPage() {
                   return (
                     <label
                       key={index}
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${selected ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300"}`}
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${selected ? "border-primary-500 bg-primary-50" : "border-slate-200 hover:border-primary-300"}`}
                     >
                       <input
                         type="radio"
@@ -693,7 +693,7 @@ export default function ExamPage() {
                         checked={selected}
                         disabled={submitting}
                         onChange={() => setAnswer(question.id, { selectedOption: index })}
-                        className="h-5 w-5 shrink-0 accent-indigo-700"
+                        className="h-5 w-5 shrink-0 accent-primary-700"
                       />
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
                         {String.fromCharCode(65 + index)}
@@ -712,7 +712,7 @@ export default function ExamPage() {
                 maxLength={20000}
                 autoComplete="off"
                 placeholder="Type your answer here…"
-                className="w-full resize-y select-text rounded-xl border border-slate-200 p-4 text-base leading-7 text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                className="w-full resize-y select-text rounded-xl border border-slate-200 p-4 text-base leading-7 text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
               />
             )}
 
@@ -729,7 +729,7 @@ export default function ExamPage() {
                 <button
                   type="button"
                   onClick={() => setCurrent((v) => Math.min(total - 1, v + 1))}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-800"
                 >
                   Next <ChevronRight size={17} />
                 </button>
@@ -738,7 +738,7 @@ export default function ExamPage() {
                   type="button"
                   onClick={() => setConfirmSubmit(true)}
                   disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50"
                 >
                   <Send size={16} /> Finish exam
                 </button>
@@ -759,7 +759,7 @@ export default function ExamPage() {
                   aria-label={`Question ${index + 1}`}
                   aria-current={current === index ? "step" : undefined}
                   className={`flex h-10 items-center justify-center rounded-lg text-xs font-bold ${
-                    current === index ? "bg-indigo-700 text-white" : isAnswered(q, answers[q.id]) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                    current === index ? "bg-primary-700 text-white" : isAnswered(q, answers[q.id]) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
                   }`}
                 >
                   {index + 1}
@@ -782,7 +782,7 @@ export default function ExamPage() {
               type="button"
               onClick={() => setConfirmSubmit(true)}
               disabled={submitting}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-4 py-3 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50"
             >
               {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit exam
             </button>
@@ -795,7 +795,7 @@ export default function ExamPage() {
       {contentHidden && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950 p-6 text-center text-white">
           <div className="max-w-sm">
-            {needsFullscreen ? <Maximize size={36} className="mx-auto text-indigo-300" /> : <EyeOff size={36} className="mx-auto text-indigo-300" />}
+            {needsFullscreen ? <Maximize size={36} className="mx-auto text-primary-300" /> : <EyeOff size={36} className="mx-auto text-primary-300" />}
             <h2 className="mt-4 text-xl font-bold">{needsFullscreen ? "Full screen is required" : "Exam content hidden"}</h2>
             <p className="mt-2 text-sm text-slate-300">
               {needsFullscreen
@@ -809,7 +809,7 @@ export default function ExamPage() {
                   guards.quiet(1500);
                   void enterFullscreen();
                 }}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold"
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-bold"
               >
                 <Maximize size={16} /> Return to full screen
               </button>
@@ -843,7 +843,7 @@ export default function ExamPage() {
                   void enterFullscreen();
                 }
               }}
-              className="mt-5 w-full rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white"
+              className="mt-5 w-full rounded-xl bg-primary-700 px-5 py-3 text-sm font-bold text-white"
             >
               I understand — return to the exam
             </button>
@@ -854,7 +854,7 @@ export default function ExamPage() {
       {confirmSubmit && (
         <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-            <FileText size={28} className="text-indigo-600" />
+            <FileText size={28} className="text-primary-600" />
             <h2 id="submit-title" className="mt-3 text-lg font-bold text-slate-900">Submit your exam?</h2>
             <p className="mt-2 text-sm text-slate-600">
               You answered {answeredCount} of {total} questions.
@@ -864,7 +864,7 @@ export default function ExamPage() {
               <button type="button" onClick={() => setConfirmSubmit(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">
                 Keep working
               </button>
-              <button type="button" disabled={submitting} onClick={() => void submit(false)} className="flex-1 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+              <button type="button" disabled={submitting} onClick={() => void submit(false)} className="flex-1 rounded-xl bg-primary-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
                 {submitting ? "Submitting…" : "Submit"}
               </button>
             </div>

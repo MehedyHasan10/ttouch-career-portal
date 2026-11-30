@@ -45,7 +45,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HOST = /^[a-zA-Z0-9.-]+$/;
 
 const field =
-  "h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:bg-slate-50";
+  "h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50 disabled:bg-slate-50";
 
 function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
@@ -196,7 +196,7 @@ export default function SmtpSettingsForm({ defaultTestEmail }: { defaultTestEmai
 
   return (
     <form onSubmit={save} noValidate className="space-y-6">
-      <div className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${settings.source === "none" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-indigo-100 bg-indigo-50/60 text-indigo-900"}`}>
+      <div className={`flex items-start gap-3 rounded-2xl border p-4 text-sm ${settings.source === "none" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-primary-100 bg-primary-50/60 text-primary-900"}`}>
         <ServerCog size={18} className="mt-0.5 shrink-0" />
         <p>{sourceText}</p>
       </div>
@@ -214,7 +214,7 @@ export default function SmtpSettingsForm({ defaultTestEmail }: { defaultTestEmai
           role="switch"
           checked={form.notificationsEnabled}
           onChange={(e) => update("notificationsEnabled", e.target.checked)}
-          className="mt-1 h-5 w-9 shrink-0 cursor-pointer accent-indigo-600"
+          className="mt-1 h-5 w-9 shrink-0 cursor-pointer accent-primary-600"
         />
       </label>
 
@@ -252,7 +252,7 @@ export default function SmtpSettingsForm({ defaultTestEmail }: { defaultTestEmai
               placeholder={settings.hasPassword ? "••••••••  (saved)" : ""}
               onChange={(e) => update("password", e.target.value)}
             />
-            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-3 text-slate-500 hover:text-indigo-700">
+            <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? "Hide password" : "Show password"} className="absolute right-3 top-3 text-slate-500 hover:text-primary-700">
               {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
             </button>
           </div>
@@ -286,11 +286,11 @@ export default function SmtpSettingsForm({ defaultTestEmail }: { defaultTestEmai
           <Field label="Send a test email to">
             <input type="email" className={`${field} border-slate-200 sm:w-72`} value={testTo} onChange={(e) => setTestTo(e.target.value)} />
           </Field>
-          <button type="button" disabled={testing} onClick={() => void sendTest()} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-indigo-200 hover:text-indigo-700 disabled:opacity-50">
+          <button type="button" disabled={testing} onClick={() => void sendTest()} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-primary-200 hover:text-primary-700 disabled:opacity-50">
             {testing ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Send test email
           </button>
         </div>
-        <button type="submit" disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+        <button type="submit" disabled={saving} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-primary-600 px-6 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50">
           {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save settings
         </button>
       </div>

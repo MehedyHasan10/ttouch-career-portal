@@ -53,7 +53,7 @@ function MetricCard({ metric }: { metric: Metric }) {
   return (
     <Link
       href={metric.href}
-      className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg hover:shadow-slate-900/5 sm:p-6"
+      className="group rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg hover:shadow-slate-900/5 sm:p-6"
     >
       <div className="flex items-start justify-between gap-3">
         <span className="text-sm font-medium text-slate-500">{metric.label}</span>
@@ -66,7 +66,7 @@ function MetricCard({ metric }: { metric: Metric }) {
       </div>
       <div className="mt-3 flex items-center justify-between gap-2">
         <span className="text-xs text-slate-500">{metric.note}</span>
-        <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-indigo-600" />
+        <ArrowRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-1 group-hover:text-primary-600" />
       </div>
     </Link>
   );
@@ -86,7 +86,7 @@ function SectionHeading({
   return (
     <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-6">
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-600">
+        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary-600">
           {eyebrow}
         </p>
         <h2 className="mt-1 text-lg font-bold tracking-tight text-slate-900">{title}</h2>
@@ -172,12 +172,12 @@ export default function Page() {
   return (
     <AdminGate loading={loading} user={user}>
       <div className="w-full space-y-7 pb-10">
-        <section className="relative overflow-hidden rounded-[28px] bg-[#111D35] px-6 py-8 text-white shadow-xl shadow-slate-900/10 sm:px-9 sm:py-9">
-          <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <section className="relative overflow-hidden rounded-[28px] bg-slate-900 px-6 py-8 text-white shadow-xl shadow-slate-900/10 sm:px-9 sm:py-9">
+          <div className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
           <div className="pointer-events-none absolute bottom-0 right-1/4 h-40 w-40 rounded-full bg-sky-400/10 blur-3xl" />
           <div className="relative flex flex-wrap items-center justify-between gap-6">
             <div className="max-w-2xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-indigo-100">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-primary-100">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                 TTouch Recruitment Command Center
               </div>
@@ -199,7 +199,7 @@ export default function Page() {
               </button>
               <Link
                 href="/admin/jobs"
-                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-indigo-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-slate-900 shadow-sm transition hover:bg-primary-50"
               >
                 <BriefcaseBusiness className="h-4 w-4" />
                 Manage jobs
@@ -222,7 +222,7 @@ export default function Page() {
               title="Hiring pipeline"
               description="Current applications by recruitment stage"
               action={
-                <Link href="/admin/applications" className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-700 hover:text-indigo-900">
+                <Link href="/admin/applications" className="inline-flex items-center gap-1 text-sm font-semibold text-primary-700 hover:text-primary-900">
                   Applications <ArrowRight className="h-4 w-4" />
                 </Link>
               }
@@ -253,17 +253,17 @@ export default function Page() {
               description="Key stages requiring attention"
             />
             <div className="space-y-3 p-5 sm:p-6">
-              <Link href="/admin/applications" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-indigo-50/60">
-                <span className="rounded-xl bg-indigo-100 p-3 text-indigo-700"><TrendingUp className="h-5 w-5" /></span>
+              <Link href="/admin/applications" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-primary-50/60">
+                <span className="rounded-xl bg-primary-100 p-3 text-primary-700"><TrendingUp className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">Shortlisted candidates</p><p className="mt-0.5 text-xs text-slate-500">Ready for next-stage review</p></div>
                 <strong className="text-2xl text-slate-900">{shortlisted}</strong>
               </Link>
-              <Link href="/admin/interviews" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-indigo-50/60">
+              <Link href="/admin/interviews" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-primary-50/60">
                 <span className="rounded-xl bg-amber-100 p-3 text-amber-700"><CalendarClock className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">Interview stage</p><p className="mt-0.5 text-xs text-slate-500">Applications currently in interview</p></div>
                 <strong className="text-2xl text-slate-900">{interviewCount}</strong>
               </Link>
-              <Link href="/admin/applications" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-indigo-50/60">
+              <Link href="/admin/applications" className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 transition hover:bg-primary-50/60">
                 <span className="rounded-xl bg-emerald-100 p-3 text-emerald-700"><CheckCircle2 className="h-5 w-5" /></span>
                 <div className="min-w-0 flex-1"><p className="text-sm font-semibold text-slate-800">Hired candidates</p><p className="mt-0.5 text-xs text-slate-500">Completed recruitment outcomes</p></div>
                 <strong className="text-2xl text-slate-900">{hired}</strong>

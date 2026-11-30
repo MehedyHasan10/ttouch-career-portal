@@ -97,7 +97,7 @@ export default function ApplicationDetailsModal({
                 type="button"
                 onClick={() => setZoom(true)}
                 title="View photo"
-                className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl ring-4 ring-indigo-50 transition hover:ring-indigo-200"
+                className="h-24 w-24 shrink-0 overflow-hidden rounded-2xl ring-4 ring-primary-50 transition hover:ring-primary-200"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(user.imageUrl)} alt={name} className="h-full w-full object-cover" />
@@ -121,7 +121,7 @@ export default function ApplicationDetailsModal({
           <div className="mt-6 grid gap-4 rounded-xl border border-slate-200 p-4 sm:grid-cols-2">
             <Row icon={<Mail size={16} />} label="Email">
               {user.email ? (
-                <a href={`mailto:${user.email}`} className="text-indigo-700 hover:underline">
+                <a href={`mailto:${user.email}`} className="text-primary-700 hover:underline">
                   {user.email}
                 </a>
               ) : (
@@ -130,7 +130,7 @@ export default function ApplicationDetailsModal({
             </Row>
             <Row icon={<Phone size={16} />} label="Phone">
               {user.phone ? (
-                <a href={`tel:${user.phone}`} className="text-indigo-700 hover:underline">
+                <a href={`tel:${user.phone}`} className="text-primary-700 hover:underline">
                   {user.phone}
                 </a>
               ) : (
@@ -166,7 +166,7 @@ export default function ApplicationDetailsModal({
                 {skills.map((skill) => (
                   <span
                     key={skill}
-                    className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                    className="rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700"
                   >
                     {skill}
                   </span>

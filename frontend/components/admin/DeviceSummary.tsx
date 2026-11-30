@@ -36,7 +36,7 @@ export function timeAgo(value?: string | null) {
 
 function DeviceIcon({ type }: { type?: string | null }) {
   const Icon = type === "Mobile" ? Smartphone : type === "Tablet" ? Tablet : Monitor;
-  return <Icon size={18} className="shrink-0 text-indigo-600" />;
+  return <Icon size={18} className="shrink-0 text-primary-600" />;
 }
 
 /** One device a user is signed in on. */

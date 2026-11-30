@@ -72,12 +72,12 @@ export default function Forgot() {
     <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[620px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
       {/* LEFT PANEL */}
       <section className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-primary-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-primary-400/20 blur-3xl" />
 
         <div className="relative">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600">
               <BriefcaseBusiness size={24} />
             </div>
 
@@ -85,7 +85,7 @@ export default function Forgot() {
               <p className="text-lg font-bold">
                 TTouch Careers
               </p>
-              <p className="text-xs text-indigo-200">
+              <p className="text-xs text-primary-200">
                 Recruitment & Talent Management
               </p>
             </div>
@@ -93,7 +93,7 @@ export default function Forgot() {
 
           <h1 className="mt-20 text-4xl font-bold leading-tight">
             Forgot your password?
-            <span className="mt-2 block text-indigo-300">
+            <span className="mt-2 block text-primary-300">
               We've got you covered.
             </span>
           </h1>
@@ -109,7 +109,7 @@ export default function Forgot() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Request password reset instructions
           </div>
@@ -117,7 +117,7 @@ export default function Forgot() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Create a new password
           </div>
@@ -125,7 +125,7 @@ export default function Forgot() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Return to your candidate dashboard
           </div>
@@ -139,11 +139,11 @@ export default function Forgot() {
       {/* RIGHT PANEL */}
       <section className="flex flex-col justify-center px-5 py-8 sm:px-12 sm:py-12 lg:px-14">
         <div className="mb-8">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-50 text-primary-700">
             <KeyRound size={27} />
           </div>
 
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary-700">
             Account Recovery
           </p>
 
@@ -190,7 +190,7 @@ export default function Forgot() {
             <button
               type="button"
               onClick={() => setSubmitted(false)}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 px-5 text-sm font-bold text-indigo-700 hover:bg-indigo-50"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary-200 px-5 text-sm font-bold text-primary-700 hover:bg-primary-50"
             >
               Try Another Email
               <ArrowRight size={17} />
@@ -198,7 +198,7 @@ export default function Forgot() {
 
             <Link
               href="/login"
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-bold text-white hover:bg-indigo-800"
+              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-bold text-white hover:bg-primary-800"
             >
               <ArrowLeft size={17} />
               Back to Login
@@ -235,7 +235,7 @@ export default function Forgot() {
                     setEmail(event.target.value)
                   }
                   disabled={busy}
-                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:bg-slate-50"
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50 disabled:bg-slate-50"
                 />
               </div>
 
@@ -247,7 +247,7 @@ export default function Forgot() {
             <button
               type="submit"
               disabled={busy || !email.trim()}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-bold text-white transition hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {busy ? (
                 "Sending request..."
@@ -262,7 +262,7 @@ export default function Forgot() {
             <div className="border-t border-slate-100 pt-6 text-center">
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-700 hover:underline"
+                className="inline-flex items-center gap-2 text-sm font-semibold text-primary-700 hover:underline"
               >
                 <ArrowLeft size={16} />
                 Back to Login

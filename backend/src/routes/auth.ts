@@ -217,8 +217,8 @@ router.patch(
   wrap(async (req, res) => {
     const { theme } = z
       .object({
-        theme: z.enum(["system", "light", "dark", "midnight", "soft"], {
-          errorMap: () => ({ message: "Theme must be system, light, dark, midnight or soft" }),
+        theme: z.enum(["system", "light", "dark", "soft", "nature", "ocean"], {
+          errorMap: () => ({ message: "Theme must be light, dark, soft, nature, ocean or system" }),
         }),
       })
       .parse(req.body);

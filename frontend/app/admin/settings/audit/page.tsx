@@ -31,7 +31,7 @@ const ACTION_LABELS: Record<string, string> = {
 };
 
 const field =
-  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 
 function describe(details: AuditEntry["details"]) {
   if (!details) return "—";
@@ -62,7 +62,7 @@ export default function AuditLogPage() {
     <div className="space-y-6">
       <section className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Settings</p>
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-700">Settings</p>
           <h1 className="text-2xl font-bold text-slate-900">Audit Log</h1>
           <p className="mt-1 text-sm text-slate-500">Who changed email settings and templates, created exams and sent invitations.</p>
         </div>

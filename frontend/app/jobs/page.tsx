@@ -206,10 +206,10 @@ export default function Jobs() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-12">
       <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-5 py-8 text-white sm:px-6 sm:py-10 md:px-10 md:py-14">
-        <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
 
         <div className="relative">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-indigo-200">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-primary-200">
             <BriefcaseBusiness size={15} />
             TTouch Careers
           </div>
@@ -261,7 +261,7 @@ export default function Jobs() {
             <button
               type="button"
               onClick={clearFilters}
-              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+              className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
             >
               <FilterX size={16} />
               Clear filters
@@ -287,7 +287,7 @@ export default function Jobs() {
                   setSearch(event.target.value)
                 }
                 placeholder="Job title, skills, department..."
-                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-sm outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
               />
             </span>
           </label>
@@ -302,7 +302,7 @@ export default function Jobs() {
               onChange={(event) =>
                 setDepartment(event.target.value)
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-400"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary-400"
             >
               <option value="ALL">All departments</option>
 
@@ -324,7 +324,7 @@ export default function Jobs() {
               onChange={(event) =>
                 setEmploymentType(event.target.value)
               }
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-indigo-400"
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-primary-400"
             >
               <option value="ALL">All types</option>
 
@@ -381,7 +381,7 @@ export default function Jobs() {
           {jobs.length === 0 ? (
             <Link
               href="/talent-pool"
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800"
+              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-800"
             >
               <FileText size={17} />
               Submit your CV
@@ -390,7 +390,7 @@ export default function Jobs() {
             <button
               type="button"
               onClick={clearFilters}
-              className="mt-6 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white"
+              className="mt-6 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white"
             >
               Reset filters
             </button>
@@ -415,15 +415,15 @@ export default function Jobs() {
             {visibleJobs.map((job) => (
               <article
                 key={job.id}
-                className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-indigo-200 hover:shadow-md"
+                className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-primary-200 hover:shadow-md"
               >
                 <div className="mb-4 flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-indigo-700">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-primary-700">
                     <Building2 size={15} />
                     {job.department?.name || "General"}
                   </div>
 
-                  <span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
+                  <span className="rounded-full bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700">
                     {job.employmentType || "Full Time"}
                   </span>
                 </div>
@@ -456,7 +456,7 @@ export default function Jobs() {
 
                 <Link
                   href={`/jobs/${encodeURIComponent(job.id)}`}
-                  className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-800"
+                  className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-800"
                 >
                   View & Apply
                   <ArrowRight size={17} />

@@ -36,7 +36,7 @@ type Department = {
 };
 
 const field =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 
 // "<sort key>:<order>", as accepted by GET /api/departments.
 const sortOptions = [
@@ -191,11 +191,11 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-7 py-9 text-white shadow-xl shadow-slate-200/60">
-          <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
 
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.22em] text-indigo-300">
+              <p className="text-xs font-bold uppercase tracking-[.22em] text-primary-300">
                 Recruitment / Organization
               </p>
 
@@ -231,7 +231,7 @@ export default function Page() {
               </p>
             </div>
 
-            <span className="rounded-2xl bg-indigo-50 p-3 text-indigo-700">
+            <span className="rounded-2xl bg-primary-50 p-3 text-primary-700">
               <Building2 size={24} />
             </span>
           </div>
@@ -281,7 +281,7 @@ export default function Page() {
             <button
               disabled={busy}
               type="submit"
-              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50"
+              className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-semibold text-white hover:bg-primary-800 disabled:opacity-50"
             >
               <Plus size={17} /> Add department
             </button>
@@ -370,7 +370,7 @@ export default function Page() {
                   <tr key={d.id} className="hover:bg-slate-50/80">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        <span className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700">
+                        <span className="rounded-xl bg-primary-50 p-2.5 text-primary-700">
                           <Building2 size={18} />
                         </span>
 
@@ -399,7 +399,7 @@ export default function Page() {
                           }}
                           title="Edit department"
                           aria-label={`Edit ${d.name}`}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 transition hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
                         >
                           <Pencil size={17} />
                         </button>
@@ -492,7 +492,7 @@ export default function Page() {
                 <button
                   disabled={busy}
                   type="submit"
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   <Check size={16} /> Save changes
                 </button>

@@ -24,7 +24,7 @@ type Draft = { subject: string; body: string; enabled: boolean };
 type Preview = { subject: string; html: string; sample: string | null };
 
 const field =
-  "w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 const VARIABLE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 export default function EmailTemplatesPanel() {
@@ -166,7 +166,7 @@ export default function EmailTemplatesPanel() {
             type="button"
             onClick={() => choose(t)}
             aria-current={t.key === selectedKey ? "true" : undefined}
-            className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${t.key === selectedKey ? "border-indigo-300 bg-indigo-50/70" : "border-slate-200 hover:border-indigo-200"}`}
+            className={`w-full rounded-xl border px-3.5 py-3 text-left transition ${t.key === selectedKey ? "border-primary-300 bg-primary-50/70" : "border-slate-200 hover:border-primary-200"}`}
           >
             <span className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-900">{t.name}</span>
@@ -174,7 +174,7 @@ export default function EmailTemplatesPanel() {
             </span>
             <span className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
               <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t.required ? "Always sent" : t.automatic ? "Automatic" : "Sent by admin"}</span>
-              {t.customized && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-indigo-700">Customized</span>}
+              {t.customized && <span className="rounded bg-primary-100 px-1.5 py-0.5 text-primary-700">Customized</span>}
             </span>
           </button>
         ))}
@@ -197,7 +197,7 @@ export default function EmailTemplatesPanel() {
                 role="switch"
                 checked={draft.enabled}
                 onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-                className="h-4 w-4 accent-indigo-600"
+                className="h-4 w-4 accent-primary-600"
               />
               Send this email
             </label>
@@ -245,7 +245,7 @@ export default function EmailTemplatesPanel() {
                 type="button"
                 title={v.description}
                 onClick={() => insertVariable(v.name)}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 font-mono text-xs text-slate-700 hover:border-primary-300 hover:text-primary-700"
               >
                 {`{{${v.name}}}`}
               </button>
@@ -275,7 +275,7 @@ export default function EmailTemplatesPanel() {
               type="button"
               disabled={!dirty || busy !== null}
               onClick={() => void save()}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
             >
               {busy === "save" ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save template
             </button>

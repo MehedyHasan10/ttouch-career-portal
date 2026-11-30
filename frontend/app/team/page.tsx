@@ -57,7 +57,7 @@ function MemberBio({ text }: { text: string }) {
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           aria-expanded={expanded}
-          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:text-indigo-900"
+          className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-primary-700 hover:text-primary-900"
         >
           {expanded ? "Show less" : "Show more"}
           <ChevronDown
@@ -113,10 +113,10 @@ export default function Team() {
   return (
     <div className="mx-auto max-w-6xl space-y-8 pb-12">
       <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-5 py-8 text-white sm:px-7 sm:py-10 md:px-10 md:py-14">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
 
         <div className="relative max-w-2xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-indigo-200">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-primary-200">
             <UsersRound size={15} />
             TTouch Careers
           </div>
@@ -143,7 +143,7 @@ export default function Team() {
 
             <Link
               href="/jobs"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-indigo-200 hover:text-white"
+              className="inline-flex items-center gap-2 text-sm font-semibold text-primary-200 hover:text-white"
             >
               Explore career opportunities
               <ArrowRight size={16} />
@@ -178,7 +178,7 @@ export default function Team() {
         </div>
       ) : !error && team.length === 0 ? (
         <div className="rounded-2xl border border-slate-200 bg-white px-6 py-16 text-center shadow-sm">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-700">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-primary-50 text-primary-700">
             <UsersRound size={30} />
           </div>
 
@@ -193,7 +193,7 @@ export default function Team() {
 
           <Link
             href="/jobs"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-800"
           >
             <BriefcaseBusiness size={17} />
             Explore Jobs
@@ -213,7 +213,7 @@ export default function Team() {
               </p>
             </div>
 
-            <span className="rounded-full bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700">
+            <span className="rounded-full bg-primary-50 px-4 py-2 text-xs font-semibold text-primary-700">
               {team.length} Team Members
             </span>
           </div>
@@ -222,7 +222,7 @@ export default function Team() {
             {team.map((member) => (
               <article
                 key={member.id}
-                className="group flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-sm transition hover:border-indigo-200 hover:shadow-md"
+                className="group flex h-full flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-8 text-center shadow-sm transition hover:border-primary-200 hover:shadow-md"
               >
                 <div className="relative mb-5">
                   {member.imageUrl ? (
@@ -230,28 +230,28 @@ export default function Team() {
                       src={mediaUrl(member.imageUrl)}
                       alt={member.name}
                       loading="lazy"
-                      className="h-28 w-28 rounded-full border-4 border-indigo-50 object-cover shadow-sm"
+                      className="h-28 w-28 rounded-full border-4 border-primary-50 object-cover shadow-sm"
                     />
                   ) : (
-                    <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-indigo-50 bg-indigo-100 text-4xl font-bold text-indigo-700">
+                    <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-primary-50 bg-primary-100 text-4xl font-bold text-primary-700">
                       {member.name?.trim().charAt(0).toUpperCase() || (
                         <UserRound size={40} />
                       )}
                     </div>
                   )}
 
-                  <span className="absolute bottom-1 right-1 h-5 w-5 rounded-full border-4 border-white bg-indigo-500" />
+                  <span className="absolute bottom-1 right-1 h-5 w-5 rounded-full border-4 border-white bg-primary-500" />
                 </div>
 
                 <h3 className="text-xl font-bold text-slate-900">
                   {member.name}
                 </h3>
 
-                <p className="mt-2 text-sm font-semibold text-indigo-700">
+                <p className="mt-2 text-sm font-semibold text-primary-700">
                   {member.designation}
                 </p>
 
-                <div className="my-5 h-px w-12 bg-indigo-100" />
+                <div className="my-5 h-px w-12 bg-primary-100" />
 
                 <MemberBio
                   text={

@@ -47,7 +47,7 @@ import {
 } from "lucide-react";
 
 const fieldClass =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 
 const apiBase = API.replace(/\/$/, ""); // Existing API constant is the server origin, e.g. http://localhost:5005
 
@@ -307,11 +307,11 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-10">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-6 py-8 text-white shadow-xl shadow-slate-200/60 md:px-9">
-          <div className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-16 -top-28 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
 
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-indigo-300">
+              <p className="mb-3 text-xs font-bold uppercase tracking-[0.22em] text-primary-300">
                 Recruitment / Talent acquisition
               </p>
 
@@ -425,7 +425,7 @@ export default function Page() {
                   : `${list.total.toLocaleString()} ${hasFilters ? "matching " : ""}application${list.total === 1 ? "" : "s"}`}
 
                 {list.loading && !firstLoad && (
-                  <span className="inline-flex items-center gap-1 text-xs text-indigo-600">
+                  <span className="inline-flex items-center gap-1 text-xs text-primary-600">
                     <Loader2 size={13} className="animate-spin" /> Updating
                   </span>
                 )}
@@ -437,7 +437,7 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
                 >
                   <FilterX size={16} /> Clear filters
                 </button>
@@ -451,7 +451,7 @@ export default function Page() {
                 <span className="relative block">
                   <select
                     aria-label="Sort applications"
-                    className="h-10 min-w-[170px] appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                    className="h-10 min-w-[170px] appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-700 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
                     value={sortValue}
                     onChange={(event) =>
                       setSortValue(event.target.value as SortValue)
@@ -656,7 +656,7 @@ export default function Page() {
                               }
                               title={`View photo of ${name}`}
                               aria-label={`View photo of ${name}`}
-                              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent transition hover:ring-indigo-300"
+                              className="h-10 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent transition hover:ring-primary-300"
                             >
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
@@ -666,7 +666,7 @@ export default function Page() {
                               />
                             </button>
                           ) : (
-                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-sm font-bold text-indigo-700">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-sm font-bold text-primary-700">
                               {String(name).charAt(0).toUpperCase()}
                             </span>
                           )}
@@ -706,7 +706,7 @@ export default function Page() {
                           <button
                             type="button"
                             onClick={() => void openPreview(resumeId, name)}
-                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100"
                           >
                             <Eye size={15} className="shrink-0" /> Preview CV
                           </button>
@@ -722,7 +722,7 @@ export default function Page() {
                             onClick={() => setDetailsApp(app)}
                             title="View application details"
                             aria-label={`View application details for ${name}`}
-                            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-primary-300 hover:text-primary-700"
                           >
                             <Eye size={17} />
                           </button>
@@ -733,7 +733,7 @@ export default function Page() {
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Download CV"
-                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700"
+                              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-primary-300 hover:text-primary-700"
                             >
                               <ArrowDownToLine size={17} />
                             </a>
@@ -741,7 +741,7 @@ export default function Page() {
 
                           <select
                             aria-label={`Update stage for ${name}`}
-                            className="h-10 min-w-[155px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-indigo-400"
+                            className="h-10 min-w-[155px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-primary-400"
                             value={app.status || "APPLIED"}
                             disabled={updatingId === String(app.id)}
                             onChange={(event) =>
@@ -768,7 +768,7 @@ export default function Page() {
 
             {firstLoad && (
               <div className="flex flex-col items-center gap-3 px-6 py-16 text-center text-slate-500">
-                <Loader2 size={28} className="animate-spin text-indigo-600" />
+                <Loader2 size={28} className="animate-spin text-primary-600" />
 
                 <p className="text-sm">Loading applications…</p>
               </div>
@@ -790,7 +790,7 @@ export default function Page() {
                   <button
                     type="button"
                     onClick={clearFilters}
-                    className="mt-4 text-sm font-semibold text-indigo-700 hover:underline"
+                    className="mt-4 text-sm font-semibold text-primary-700 hover:underline"
                   >
                     Reset all filters
                   </button>
@@ -857,7 +857,7 @@ export default function Page() {
                       href={preview.blobUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
+                      className="inline-flex items-center gap-2 rounded-lg bg-primary-700 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-800"
                     >
                       <FileText size={15} /> Open PDF
                     </a>
@@ -878,7 +878,7 @@ export default function Page() {
                 {preview.loading ? (
                   <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-500">
                     <Loader2
-                      className="animate-spin text-indigo-600"
+                      className="animate-spin text-primary-600"
                       size={32}
                     />
 

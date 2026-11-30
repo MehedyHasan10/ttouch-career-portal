@@ -42,7 +42,7 @@ const SORT_OPTIONS = [
   { value: "name:desc", label: "Name (Z–A)" },
 ];
 const field =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50";
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-primary-500 focus:ring-4 focus:ring-primary-50";
 
 async function cropToBase64(src: string, area: Area): Promise<string> {
   const img = new Image();
@@ -237,10 +237,10 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-7 py-9 text-white shadow-xl shadow-slate-200/60">
-          <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full bg-primary-500/20 blur-3xl" />
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.22em] text-indigo-300">
+              <p className="text-xs font-bold uppercase tracking-[.22em] text-primary-300">
                 Recruitment / Organization
               </p>
               <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">
@@ -268,7 +268,7 @@ export default function Page() {
                 {list.response?.totalMembers ?? 0}
               </p>
             </div>
-            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700">
+            <span className="rounded-xl bg-primary-50 p-3 text-primary-700">
               <Users size={24} />
             </span>
           </div>
@@ -313,7 +313,7 @@ export default function Page() {
                   </div>
                 )}
               </div>
-              <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+              <label className="mt-3 flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-primary-50 px-4 py-3 text-sm font-semibold text-primary-700 hover:bg-primary-100">
                 <Camera size={16} />{" "}
                 {imageUrl ? "Change image" : "Upload image"}
                 <input
@@ -375,7 +375,7 @@ export default function Page() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Plus size={17} />
                   {saving ? "Saving..." : "Add team member"}
@@ -457,7 +457,7 @@ export default function Page() {
                             }}
                           />
                         ) : (
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
                             <Users size={20} />
                           </span>
                         )}
@@ -481,7 +481,7 @@ export default function Page() {
                           onClick={() => openEdit(member)}
                           title="Edit member"
                           aria-label={`Edit ${member.name}`}
-                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 transition hover:bg-indigo-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+                          className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-50 text-primary-700 transition hover:bg-primary-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
                         >
                           <Pencil size={17} />
                         </button>
@@ -561,7 +561,7 @@ export default function Page() {
                 </div>
               )}
               <div className="space-y-2">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100">
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary-50 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100">
                   <Camera size={16} /> Change photo
                   <input
                     type="file"
@@ -624,7 +624,7 @@ export default function Page() {
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 <Check size={16} />
                 {saving ? "Saving..." : "Save changes"}
@@ -721,7 +721,7 @@ export default function Page() {
                   step={0.05}
                   value={zoom}
                   onChange={(e) => setZoom(Number(e.target.value))}
-                  className="w-full accent-indigo-700"
+                  className="w-full accent-primary-700"
                 />
               </label>
               <div className="flex justify-end gap-3">
@@ -736,7 +736,7 @@ export default function Page() {
                   type="button"
                   disabled={cropping}
                   onClick={() => void saveCrop()}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   <Crop size={16} />
                   {cropping ? "Processing..." : "Crop & use image"}

@@ -20,7 +20,7 @@ export default function AdminGate({
     return (
       <div className="rounded-xl bg-white p-8 text-slate-600">
         Admin, HR or Reviewer access required.{" "}
-        <a className="text-violet-700 underline" href="/login">
+        <a className="text-primary-700 underline" href="/login">
           Sign in
         </a>
       </div>

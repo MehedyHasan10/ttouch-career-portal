@@ -1,11 +1,15 @@
 // Theme colours. Every Tailwind colour class the app uses (bg-white,
-// text-slate-500, border-indigo-200...) reads a CSS variable, with separate
+// text-slate-500, border-primary-200...) reads a CSS variable, with separate
 // variables per role (background, text, border, ring, shadow), so a theme can
-// e.g. keep `bg-indigo-600` buttons saturated while making `text-indigo-600`
+// e.g. keep `bg-primary-600` buttons saturated while making `text-primary-600`
 // lighter on dark surfaces. Themes are selected by <html data-theme="...">.
+//
+// `primary` is the theme's accent (buttons, links, focus rings, active nav).
+// Named hues (indigo, emerald, sky...) are fixed category colours such as
+// status badges, so they stay distinguishable whatever the accent is.
 import colors from "tailwindcss/colors";
 
-export const THEMES = ["light", "dark", "midnight", "soft"] as const;
+export const THEMES = ["light", "dark", "soft", "nature", "ocean"] as const;
 export type ResolvedTheme = (typeof THEMES)[number];
 
 const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950] as const;
@@ -14,9 +18,8 @@ type Scale = Record<Step, string>;
 type Role = "bg" | "tx" | "bd" | "rg" | "sh";
 const ROLES: Role[] = ["bg", "tx", "bd", "rg", "sh"];
 
-// Accent families in use; others keep Tailwind's static colours.
+// Category hues in use; others keep Tailwind's static colours.
 const HUES = ["red", "rose", "amber", "emerald", "sky", "blue", "cyan", "indigo", "violet"] as const;
-const BRAND: Partial<Scale> = { 50: "#f5f3ff", 100: "#ede9fe", 600: "#6d28d9", 700: "#5b21b6", 900: "#2e1065" };
 
 const palette = colors as unknown as Record<string, Scale>;
 
@@ -39,6 +42,7 @@ type ThemeSpec = {
   scheme: "light" | "dark";
   white: Record<Role, string>;
   neutral: Record<Role, Scale>;
+  primary: Scale;
   hue: (scale: Partial<Scale>, step: Step, role: Role) => string | undefined;
   extra: Record<string, string>;
 };
@@ -56,83 +60,112 @@ const darkHue = (surface: string) => (scale: Partial<Scale>, step: Step, role: R
     return tint && mid ? mix(surface, mid, tint) : base;
   }
   const lighter = { 500: 400, 600: 400, 700: 300, 800: 200, 900: 100, 950: 50 }[step as 500] as Step | undefined;
-  if (!lighter) return base;
-  // Scales without that step (brand) are lightened by blending with white.
-  return scale[lighter] ?? (base ? mix(base, "#ffffff", 0.55) : undefined);
+  return lighter ? scale[lighter] : base;
 };
 
 const identityHue = (scale: Partial<Scale>, step: Step) => scale[step];
 
-// Sequential map ramps (low -> high). On dark surfaces "more" is lighter.
-const MAP_LIGHT = ["#cde2fb", "#9ec5f4", "#6da7ec", "#3987e5", "#256abf", "#184f95", "#0d366b"];
-const MAP_DARK = ["#123a6b", "#184f95", "#256abf", "#3987e5", "#6da7ec", "#9ec5f4", "#cde2fb"];
+// Accent scales. 600 carries white button text (>= 4.5:1) and 600/700 work as
+// link text on the theme's surfaces.
+const BRONZE = scaleFrom(["#fbf6ee", "#f5ead8", "#ebd3ae", "#ddb47c", "#c99453", "#ad7438", "#8c5a26", "#744a21", "#5f3d1d", "#4e331a", "#2c1b0d"]);
+// Emerald and teal shifted one step darker from 600 so white text passes.
+const EMERALD = scaleFrom(["#ecfdf5", "#d1fae5", "#a7f3d0", "#6ee7b7", "#34d399", "#10b981", "#047857", "#065f46", "#064e3b", "#053b2d", "#022c22"]);
+const TEAL = scaleFrom(["#f0fdfa", "#ccfbf1", "#99f6e4", "#5eead4", "#2dd4bf", "#14b8a6", "#0f766e", "#115e59", "#134e4a", "#10403c", "#042f2e"]);
 
 const SPECS: Record<ResolvedTheme, ThemeSpec> = {
+  // Royal Indigo: Tailwind slate surfaces with an indigo accent.
   light: {
     scheme: "light",
     white: { bg: "#ffffff", tx: "#ffffff", bd: "#ffffff", rg: "#ffffff", sh: "#ffffff" },
-    // Tailwind's slate, except muted text (400) darkened to reach 3:1 on white.
-    neutral: { bg: slate, tx: { ...slate, 400: "#7c8aa0" }, bd: slate, rg: slate, sh: slate },
+    // Tailwind's slate, with muted text (400, 500) darkened slightly so it reaches
+    // 3:1 and 4.5:1 on white and slate-100.
+    neutral: { bg: slate, tx: { ...slate, 400: "#7c8aa0", 500: "#5f6f86" }, bd: slate, rg: slate, sh: slate },
+    primary: palette.indigo,
     hue: identityHue,
     extra: { "map-zero": "#eef1f5", "map-border": "#ffffff", "map-division": "#475569", "watermark": "#0f172a" },
   },
 
+  // Midnight Blue: deep navy surfaces with a blue accent.
   dark: {
     scheme: "dark",
     // Cards and inputs; the page itself is bg-slate-50.
-    white: { bg: "#111a2e", tx: "#ffffff", bd: "#ffffff", rg: "#111a2e", sh: "#000000" },
+    white: { bg: "#111b34", tx: "#ffffff", bd: "#ffffff", rg: "#111b34", sh: "#000000" },
     neutral: {
-      bg: scaleFrom(["#0b1120", "#18223a", "#232f48", "#334058", "#4b5872", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
-      tx: scaleFrom(["#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#8a98ae", "#9eabbf", "#b4c0d1", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc"]),
-      bd: scaleFrom(["#18223a", "#1e293b", "#2a3650", "#3a4762", "#52607a", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
-      rg: scaleFrom(["#18223a", "#1e293b", "#2a3650", "#3a4762", "#52607a", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
+      bg: scaleFrom(["#0a1024", "#17223e", "#222e4c", "#323f60", "#4a5878", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
+      tx: scaleFrom(["#f8fafc", "#f1f5f9", "#e2e8f0", "#cbd5e1", "#8a98b0", "#9eabc0", "#b4c0d2", "#cbd5e1", "#e2e8f0", "#f1f5f9", "#f8fafc"]),
+      bd: scaleFrom(["#17223e", "#1c2744", "#283554", "#38466a", "#52607e", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
+      rg: scaleFrom(["#17223e", "#1c2744", "#283554", "#38466a", "#52607e", "#64748b", "#475569", "#334155", "#1e293b", "#0f172a", "#050914"]),
       sh: scaleFrom(Array(11).fill("#000000")),
     },
-    hue: darkHue("#111a2e"),
-    extra: { "map-zero": "#1e293b", "map-border": "#111a2e", "map-division": "#94a3b8", "watermark": "#f8fafc" },
+    primary: palette.blue,
+    hue: darkHue("#111b34"),
+    extra: { "map-zero": "#1c2744", "map-border": "#111b34", "map-division": "#94a3b8", "watermark": "#f8fafc" },
   },
 
-  // AMOLED: true black page, near-black cards, neutral greys.
-  midnight: {
-    scheme: "dark",
-    white: { bg: "#0a0a0a", tx: "#ffffff", bd: "#ffffff", rg: "#0a0a0a", sh: "#000000" },
-    neutral: {
-      bg: scaleFrom(["#000000", "#141414", "#1f1f1f", "#2b2b2b", "#404040", "#5c5c5c", "#404040", "#2e2e2e", "#1a1a1a", "#0d0d0d", "#000000"]),
-      tx: scaleFrom(["#fafafa", "#f5f5f5", "#e5e5e5", "#d4d4d4", "#8f8f8f", "#a3a3a3", "#b8b8b8", "#d4d4d4", "#e5e5e5", "#f5f5f5", "#fafafa"]),
-      bd: scaleFrom(["#141414", "#1a1a1a", "#262626", "#333333", "#4a4a4a", "#5c5c5c", "#404040", "#2e2e2e", "#1a1a1a", "#0d0d0d", "#000000"]),
-      rg: scaleFrom(["#141414", "#1a1a1a", "#262626", "#333333", "#4a4a4a", "#5c5c5c", "#404040", "#2e2e2e", "#1a1a1a", "#0d0d0d", "#000000"]),
-      sh: scaleFrom(Array(11).fill("#000000")),
-    },
-    hue: darkHue("#0a0a0a"),
-    extra: { "map-zero": "#1a1a1a", "map-border": "#000000", "map-division": "#a3a3a3", "watermark": "#fafafa" },
-  },
-
-  // Warm neutral light theme: paper-like surfaces, brown-grey ink.
+  // Sand & Bronze: warm paper-like surfaces, brown-grey ink, bronze accent.
   soft: {
     scheme: "light",
-    white: { bg: "#fffcf7", tx: "#ffffff", bd: "#fffcf7", rg: "#fffcf7", sh: "#e8dfd0" },
+    white: { bg: "#fffcf6", tx: "#ffffff", bd: "#fffcf6", rg: "#fffcf6", sh: "#e8dfd0" },
     neutral: {
-      bg: scaleFrom(["#f6f2eb", "#efe9df", "#e5ddd0", "#d4cab8", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
-      tx: scaleFrom(["#f6f2eb", "#efe9df", "#e5ddd0", "#d4cab8", "#968c7b", "#6f6657", "#5a5246", "#463f35", "#332e27", "#221e19", "#16130f"]),
-      bd: scaleFrom(["#f1ece3", "#ebe4d8", "#e2d9ca", "#d1c6b3", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
-      rg: scaleFrom(["#f1ece3", "#ebe4d8", "#e2d9ca", "#d1c6b3", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
-      sh: scaleFrom(["#f1ece3", "#ebe4d8", "#e2d9ca", "#d1c6b3", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
+      bg: scaleFrom(["#f5f0e7", "#eee7db", "#e4dbcc", "#d4c9b5", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
+      tx: scaleFrom(["#f5f0e7", "#eee7db", "#e4dbcc", "#d4c9b5", "#8a806f", "#6f6657", "#5a5246", "#463f35", "#332e27", "#221e19", "#16130f"]),
+      bd: scaleFrom(["#f0eadf", "#ebe3d6", "#e1d7c7", "#d0c4b0", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
+      rg: scaleFrom(["#f0eadf", "#ebe3d6", "#e1d7c7", "#d0c4b0", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
+      sh: scaleFrom(["#f0eadf", "#ebe3d6", "#e1d7c7", "#d0c4b0", "#aba18f", "#7f7666", "#5f574b", "#4a4339", "#332e27", "#221e19", "#16130f"]),
     },
+    primary: BRONZE,
     hue: identityHue,
-    extra: { "map-zero": "#ece6db", "map-border": "#fffcf7", "map-division": "#5f574b", "watermark": "#221e19" },
+    extra: { "map-zero": "#ebe4d8", "map-border": "#fffcf6", "map-division": "#5f574b", "watermark": "#221e19" },
+  },
+
+  // Emerald White: white cards on a faint mint page, green-grey ink, emerald accent.
+  nature: {
+    scheme: "light",
+    white: { bg: "#ffffff", tx: "#ffffff", bd: "#ffffff", rg: "#ffffff", sh: "#ffffff" },
+    neutral: {
+      bg: scaleFrom(["#f3f8f5", "#e7f0eb", "#d8e5de", "#c0d1c8", "#93a69c", "#64756c", "#4b5a52", "#37443d", "#24302a", "#14201a", "#0a130e"]),
+      tx: scaleFrom(["#f3f8f5", "#e7f0eb", "#d8e5de", "#bccbc3", "#74867c", "#59695f", "#45534b", "#343f39", "#222c26", "#131d18", "#0a130e"]),
+      bd: scaleFrom(["#eef4f0", "#e3ece7", "#d5e2db", "#bfd0c6", "#93a69c", "#64756c", "#4b5a52", "#37443d", "#24302a", "#14201a", "#0a130e"]),
+      rg: scaleFrom(["#eef4f0", "#e3ece7", "#d5e2db", "#bfd0c6", "#93a69c", "#64756c", "#4b5a52", "#37443d", "#24302a", "#14201a", "#0a130e"]),
+      sh: scaleFrom(["#eef4f0", "#e3ece7", "#d5e2db", "#bfd0c6", "#93a69c", "#64756c", "#4b5a52", "#37443d", "#24302a", "#14201a", "#0a130e"]),
+    },
+    primary: EMERALD,
+    hue: identityHue,
+    extra: { "map-zero": "#e6eee9", "map-border": "#ffffff", "map-division": "#45534b", "watermark": "#131d18" },
+  },
+
+  // Ocean Teal: deep sea-blue surfaces with a teal accent.
+  ocean: {
+    scheme: "dark",
+    white: { bg: "#0a222b", tx: "#ffffff", bd: "#ffffff", rg: "#0a222b", sh: "#000000" },
+    neutral: {
+      bg: scaleFrom(["#04161c", "#0f2d37", "#163a45", "#234b57", "#3b6570", "#5a828c", "#3d5f69", "#2b4a53", "#173640", "#0b242c", "#03121a"]),
+      tx: scaleFrom(["#f0fafa", "#e3f3f4", "#cfe5e7", "#b4d2d5", "#7ea3a8", "#92b4b8", "#a8c6c9", "#bdd6d9", "#cfe5e7", "#e3f3f4", "#f0fafa"]),
+      bd: scaleFrom(["#0f2d37", "#12313b", "#1b3f4a", "#28505c", "#3f6773", "#5a828c", "#3d5f69", "#2b4a53", "#173640", "#0b242c", "#03121a"]),
+      rg: scaleFrom(["#0f2d37", "#12313b", "#1b3f4a", "#28505c", "#3f6773", "#5a828c", "#3d5f69", "#2b4a53", "#173640", "#0b242c", "#03121a"]),
+      sh: scaleFrom(Array(11).fill("#000000")),
+    },
+    primary: TEAL,
+    hue: darkHue("#0a222b"),
+    extra: { "map-zero": "#12313b", "map-border": "#0a222b", "map-division": "#9cc0c4", "watermark": "#f0fafa" },
   },
 };
+
+// Sequential heatmap ramp (low -> high) in the accent hue. On dark surfaces
+// "more" is lighter so the busiest districts stand out.
+const LIGHT_RAMP: Step[] = [200, 300, 400, 500, 600, 700, 800];
+const DARK_RAMP: Step[] = [900, 800, 700, 600, 500, 400, 300];
 
 // --- outputs for Tailwind --------------------------------------------------------------
 const cssVar = (role: Role, name: string, step?: Step) => `rgb(var(--${role}-${name}${step ? `-${step}` : ""}) / <alpha-value>)`;
 
 /** Colour config for one Tailwind role (backgroundColor, textColor...). */
 export function roleColors(role: Role) {
-  const scale = (name: string, steps: readonly Step[] = STEPS) => Object.fromEntries(steps.map((s) => [s, cssVar(role, name, s)]));
+  const scale = (name: string) => Object.fromEntries(STEPS.map((s) => [s, cssVar(role, name, s)]));
   return {
     white: cssVar(role, "white"),
     slate: scale("slate"),
-    brand: scale("brand", Object.keys(BRAND).map(Number) as Step[]),
+    primary: scale("primary"),
     ...Object.fromEntries(HUES.map((h) => [h, scale(h)])),
   };
 }
@@ -145,14 +178,14 @@ export function themeVariables() {
     const vars: Record<string, string> = { "color-scheme": spec.scheme };
     for (const role of ROLES) {
       vars[`--${role}-white`] = channels(spec.white[role]);
-      for (const step of STEPS) vars[`--${role}-slate-${step}`] = channels(spec.neutral[role][step]);
+      for (const step of STEPS) {
+        vars[`--${role}-slate-${step}`] = channels(spec.neutral[role][step]);
+        vars[`--${role}-primary-${step}`] = channels(spec.hue(spec.primary, step, role) ?? spec.primary[step]);
+      }
       for (const hue of HUES)
         for (const step of STEPS) vars[`--${role}-${hue}-${step}`] = channels(spec.hue(palette[hue], step, role) ?? palette[hue][step]);
-      for (const step of Object.keys(BRAND).map(Number) as Step[])
-        vars[`--${role}-brand-${step}`] = channels(spec.hue(BRAND, step, role) ?? BRAND[step]!);
     }
-    const ramp = spec.scheme === "dark" ? MAP_DARK : MAP_LIGHT;
-    ramp.forEach((c, i) => (vars[`--map-${i + 1}`] = c));
+    (spec.scheme === "dark" ? DARK_RAMP : LIGHT_RAMP).forEach((step, i) => (vars[`--map-${i + 1}`] = spec.primary[step]));
     for (const [k, v] of Object.entries(spec.extra)) vars[`--${k}`] = v;
     const selector = theme === "light" ? ':root, [data-theme="light"]' : `[data-theme="${theme}"]`;
     out[selector] = vars;

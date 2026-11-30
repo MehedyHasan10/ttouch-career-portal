@@ -51,7 +51,7 @@ export default function JobDescriptionEditor({
     editorProps: {
       attributes: {
         class:
-          "min-h-[220px] max-w-none px-4 py-4 text-sm leading-7 text-slate-800 outline-none [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:ml-6 [&_ul]:list-disc [&_ol]:ml-6 [&_ol]:list-decimal [&_li]:my-1 [&_p]:my-2 [&_a]:text-indigo-700 [&_a]:underline",
+          "min-h-[220px] max-w-none px-4 py-4 text-sm leading-7 text-slate-800 outline-none [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:text-xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-3 [&_h3]:text-lg [&_h3]:font-semibold [&_ul]:ml-6 [&_ul]:list-disc [&_ol]:ml-6 [&_ol]:list-decimal [&_li]:my-1 [&_p]:my-2 [&_a]:text-primary-700 [&_a]:underline",
         "aria-label": "Job description rich text editor",
       },
     },
@@ -186,7 +186,7 @@ export default function JobDescriptionEditor({
   }
 
   return (
-    <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-indigo-400 focus-within:ring-4 focus-within:ring-indigo-50">
+    <div className="mt-2 overflow-hidden rounded-xl border border-slate-200 bg-white transition focus-within:border-primary-400 focus-within:ring-4 focus-within:ring-primary-50">
       <div
         className="flex flex-wrap items-center gap-1 border-b border-slate-200 bg-slate-50 p-2"
         role="toolbar"
@@ -203,8 +203,8 @@ export default function JobDescriptionEditor({
             onClick={run}
             className={`rounded-lg p-2 transition disabled:opacity-40 ${
               active
-                ? "bg-indigo-100 text-indigo-700"
-                : "text-slate-600 hover:bg-white hover:text-indigo-700"
+                ? "bg-primary-100 text-primary-700"
+                : "text-slate-600 hover:bg-white hover:text-primary-700"
             }`}
           >
             <Icon size={17} />

@@ -40,7 +40,7 @@ export default function ExamRichTextEditor({
     editorProps: {
       attributes: {
         class:
-          "min-h-[135px] max-w-none px-4 py-3 text-sm leading-7 text-slate-800 outline-none [&_h2]:my-2 [&_h2]:text-lg [&_h2]:font-bold [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_a]:text-indigo-600 [&_a]:underline",
+          "min-h-[135px] max-w-none px-4 py-3 text-sm leading-7 text-slate-800 outline-none [&_h2]:my-2 [&_h2]:text-lg [&_h2]:font-bold [&_ul]:ml-5 [&_ul]:list-disc [&_ol]:ml-5 [&_ol]:list-decimal [&_a]:text-primary-600 [&_a]:underline",
         "data-placeholder": placeholder,
       },
     },
@@ -140,7 +140,7 @@ export default function ExamRichTextEditor({
   ];
 
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-indigo-400 focus-within:ring-2 focus-within:ring-indigo-100">
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white focus-within:border-primary-400 focus-within:ring-2 focus-within:ring-primary-100">
       <div className="flex flex-wrap gap-1 border-b border-slate-100 bg-slate-50 px-2 py-2">
         {items.map(({ name, Icon, active, run }) => (
           <button
@@ -153,7 +153,7 @@ export default function ExamRichTextEditor({
             disabled={!editor}
             className={`flex h-8 w-8 items-center justify-center rounded-md transition ${
               active
-                ? "bg-indigo-100 text-indigo-700"
+                ? "bg-primary-100 text-primary-700"
                 : "text-slate-600 hover:bg-slate-200"
             }`}
           >

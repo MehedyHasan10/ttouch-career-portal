@@ -8,7 +8,7 @@ type AttemptSecurity = { violationCount?: number; autoSubmitted?: boolean; submi
 export default function ViolationBadge({ attempt, onOpen }: { attempt: AttemptSecurity; onOpen: () => void }) {
   const count = attempt.violationCount ?? 0;
   const auto = attempt.autoSubmitted && attempt.submitReason !== "MANUAL";
-  const tone = count ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : "border-slate-200 bg-white text-slate-600 hover:border-indigo-200 hover:text-indigo-700";
+  const tone = count ? "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100" : "border-slate-200 bg-white text-slate-600 hover:border-primary-200 hover:text-primary-700";
 
   return (
     <button

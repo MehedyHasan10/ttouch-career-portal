@@ -69,8 +69,8 @@ export default function ExamPreviewModal({ examId, onClose }: { examId: string; 
       ) : (
         <div className="space-y-4 p-5 sm:p-6">
           {exam.instructions && (
-            <div className="rounded-xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm text-indigo-900">
-              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-indigo-700">Instructions</p>
+            <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-4 text-sm text-primary-900">
+              <p className="mb-1 text-xs font-bold uppercase tracking-wide text-primary-700">Instructions</p>
               <p className="whitespace-pre-wrap">{exam.instructions}</p>
             </div>
           )}
@@ -83,7 +83,7 @@ export default function ExamPreviewModal({ examId, onClose }: { examId: string; 
             <article key={q.id} className="overflow-hidden rounded-2xl border border-slate-200">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-4 py-3">
                 <span className="flex items-center gap-2.5">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-100 text-xs font-bold text-indigo-700">{index + 1}</span>
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-100 text-xs font-bold text-primary-700">{index + 1}</span>
                   <span className="text-xs font-semibold text-slate-500">{q.type === "MCQ" ? "Multiple choice" : "Descriptive answer"}</span>
                 </span>
                 <span className="rounded-lg bg-white px-2 py-0.5 text-xs font-bold text-slate-700 ring-1 ring-slate-200">

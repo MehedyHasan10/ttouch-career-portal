@@ -76,7 +76,7 @@ export default function ChangePasswordForm({ onChanged }: { onChanged?: () => vo
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
     >
       <div className="mb-5 flex items-center gap-3">
-        <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-700">
+        <div className="rounded-xl bg-primary-50 p-2.5 text-primary-700">
           <KeyRound size={20} />
         </div>
         <div>
@@ -104,7 +104,7 @@ export default function ChangePasswordForm({ onChanged }: { onChanged?: () => vo
                   setValues((prev) => ({ ...prev, [key]: e.target.value }));
                   setErrors((prev) => ({ ...prev, [key]: undefined }));
                 }}
-                className={`h-12 w-full rounded-xl border bg-white pl-4 pr-12 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 ${
+                className={`h-12 w-full rounded-xl border bg-white pl-4 pr-12 text-sm outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50 ${
                   errors[key] ? "border-rose-300" : "border-slate-200"
                 }`}
               />
@@ -112,7 +112,7 @@ export default function ChangePasswordForm({ onChanged }: { onChanged?: () => vo
                 type="button"
                 onClick={() => setVisible((prev) => ({ ...prev, [key]: !prev[key] }))}
                 aria-label={visible[key] ? "Hide password" : "Show password"}
-                className="absolute right-3 top-3 rounded-lg p-1 text-slate-500 hover:text-indigo-700"
+                className="absolute right-3 top-3 rounded-lg p-1 text-slate-500 hover:text-primary-700"
               >
                 {visible[key] ? <EyeOff size={19} /> : <Eye size={19} />}
               </button>
@@ -125,7 +125,7 @@ export default function ChangePasswordForm({ onChanged }: { onChanged?: () => vo
       <button
         type="submit"
         disabled={saving}
-        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+        className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-6 py-3 text-sm font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
       >
         {saving && <Loader2 size={17} className="animate-spin" />}
         {saving ? "Updating..." : "Update password"}

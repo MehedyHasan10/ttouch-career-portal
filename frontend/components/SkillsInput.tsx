@@ -66,14 +66,14 @@ export default function SkillsInput({
   return (
     <div>
       <div
-        className={`flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2 focus-within:border-indigo-400 ${
+        className={`flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2 focus-within:border-primary-400 ${
           error ? "border-rose-300" : "border-slate-200"
         } ${disabled ? "opacity-60" : ""}`}
       >
         {value.map((skill) => (
           <span
             key={skill}
-            className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 py-1 pl-2.5 pr-1 text-xs font-semibold text-indigo-700"
+            className="inline-flex items-center gap-1 rounded-lg bg-primary-50 py-1 pl-2.5 pr-1 text-xs font-semibold text-primary-700"
           >
             {skill}
             <button
@@ -81,7 +81,7 @@ export default function SkillsInput({
               disabled={disabled}
               onClick={() => onChange(value.filter((s) => s !== skill))}
               aria-label={`Remove ${skill}`}
-              className="rounded p-0.5 hover:bg-indigo-100"
+              className="rounded p-0.5 hover:bg-primary-100"
             >
               <X size={13} />
             </button>
@@ -105,7 +105,7 @@ export default function SkillsInput({
           <button
             type="button"
             onClick={() => commit()}
-            className="inline-flex items-center gap-1 rounded-lg bg-indigo-700 px-2.5 py-1.5 text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1 rounded-lg bg-primary-700 px-2.5 py-1.5 text-xs font-semibold text-white"
           >
             <Plus size={13} /> Add
           </button>

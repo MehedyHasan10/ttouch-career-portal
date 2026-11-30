@@ -131,18 +131,18 @@ function LoginForm() {
     <div className="flex min-h-[calc(100vh-188px)] items-center sm:min-h-[calc(100vh-204px)]">
     <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[650px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
-        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-indigo-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-violet-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-primary-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-20 h-80 w-80 rounded-full bg-primary-400/20 blur-3xl" />
 
         <div className="relative">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-600">
               <BriefcaseBusiness size={24} />
             </div>
 
             <div>
               <p className="text-lg font-bold">TTouch Careers</p>
-              <p className="text-xs text-indigo-200">
+              <p className="text-xs text-primary-200">
                 Recruitment & Talent Management
               </p>
             </div>
@@ -150,7 +150,7 @@ function LoginForm() {
 
           <h1 className="mt-20 text-4xl font-bold leading-tight">
             Your career journey
-            <span className="block text-indigo-300">
+            <span className="block text-primary-300">
               starts here.
             </span>
           </h1>
@@ -165,7 +165,7 @@ function LoginForm() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Discover career opportunities
           </div>
@@ -173,7 +173,7 @@ function LoginForm() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Track your job applications
           </div>
@@ -181,7 +181,7 @@ function LoginForm() {
           <div className="flex items-center gap-3 text-sm text-slate-200">
             <CheckCircle2
               size={19}
-              className="text-indigo-300"
+              className="text-primary-300"
             />
             Build your candidate profile
           </div>
@@ -194,11 +194,11 @@ function LoginForm() {
 
       <section className="flex flex-col justify-center px-5 py-8 sm:px-12 sm:py-12 lg:px-14">
         <div className="mb-8">
-          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700 lg:hidden">
+          <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-700 lg:hidden">
             <BriefcaseBusiness size={24} />
           </div>
 
-          <p className="text-xs font-bold uppercase tracking-widest text-indigo-700">
+          <p className="text-xs font-bold uppercase tracking-widest text-primary-700">
             Secure sign in
           </p>
 
@@ -218,7 +218,7 @@ function LoginForm() {
         )}
 
         {fromApply && (
-          <div className="mb-6 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">
+          <div className="mb-6 rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-800">
             Your details are saved. Sign in, or{" "}
             <Link href={registerHref} className="font-bold underline">
               create an account
@@ -252,7 +252,7 @@ function LoginForm() {
                   setEmail(event.target.value)
                 }
                 placeholder="you@example.com"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-4 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
               />
             </div>
           </div>
@@ -268,7 +268,7 @@ function LoginForm() {
 
               <Link
                 href="/forgot-password"
-                className="text-xs font-semibold text-indigo-700 hover:underline"
+                className="text-xs font-semibold text-primary-700 hover:underline"
               >
                 Forgot password?
               </Link>
@@ -290,7 +290,7 @@ function LoginForm() {
                   setPassword(event.target.value)
                 }
                 placeholder="Enter your password"
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-12 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-11 pr-12 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
               />
 
               <button
@@ -298,7 +298,7 @@ function LoginForm() {
                 onClick={() =>
                   setShowPassword((previous) => !previous)
                 }
-                className="absolute right-3 top-3 rounded-lg p-1 text-slate-500 hover:text-indigo-700"
+                className="absolute right-3 top-3 rounded-lg p-1 text-slate-500 hover:text-primary-700"
                 aria-label={
                   showPassword
                     ? "Hide password"
@@ -317,7 +317,7 @@ function LoginForm() {
           <button
             type="submit"
             disabled={busy}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 text-sm font-bold text-white transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 text-sm font-bold text-white transition hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? (
               "Signing in..."
@@ -335,7 +335,7 @@ function LoginForm() {
             Don't have an account?{" "}
             <Link
               href={registerHref}
-              className="font-bold text-indigo-700 hover:underline"
+              className="font-bold text-primary-700 hover:underline"
             >
               Create an account
             </Link>

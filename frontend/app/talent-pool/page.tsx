@@ -86,7 +86,7 @@ function validate(values: FormValues, isGuest: boolean, canUpload: boolean, depa
 }
 
 const inputClass = (error?: string) =>
-  `w-full rounded-xl border bg-white px-3 py-3 text-sm outline-none focus:border-indigo-400 disabled:bg-slate-50 ${
+  `w-full rounded-xl border bg-white px-3 py-3 text-sm outline-none focus:border-primary-400 disabled:bg-slate-50 ${
     error ? "border-rose-300" : "border-slate-200"
   }`;
 
@@ -336,9 +336,9 @@ export default function TalentPool() {
   return (
     <div className="mx-auto max-w-5xl space-y-6 pb-12 sm:space-y-8">
       <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-5 py-8 text-white sm:px-7 sm:py-10 md:px-10 md:py-14">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -right-16 -top-20 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
         <div className="relative max-w-2xl">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-indigo-200">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-xs font-semibold text-primary-200">
             <BriefcaseBusiness size={15} />
             TTouch Careers
           </div>
@@ -349,7 +349,7 @@ export default function TalentPool() {
           </p>
           <Link
             href="/jobs"
-            className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-indigo-200 hover:text-white"
+            className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-primary-200 hover:text-white"
           >
             Explore current openings
             <ArrowRight size={17} />
@@ -366,7 +366,7 @@ export default function TalentPool() {
           ) : isStaff ? (
             <p className="text-sm text-slate-600">
               Talent pool submissions are for candidate accounts. Staff can review submissions in the{" "}
-              <Link href="/admin/talent-pool" className="font-semibold text-indigo-700 hover:underline">
+              <Link href="/admin/talent-pool" className="font-semibold text-primary-700 hover:underline">
                 admin talent pool
               </Link>
               .
@@ -405,7 +405,7 @@ export default function TalentPool() {
               <button
                 type="button"
                 onClick={() => setEditing(true)}
-                className="mt-6 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700"
+                className="mt-6 inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-primary-300 hover:text-primary-700"
               >
                 <PencilLine size={16} /> Update my details
               </button>
@@ -424,7 +424,7 @@ export default function TalentPool() {
               </div>
 
               {notice && (
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-800">{notice}</div>
+                <div className="rounded-xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-800">{notice}</div>
               )}
 
               {user ? (
@@ -522,11 +522,11 @@ export default function TalentPool() {
                       return (
                         <label key={resume.id}
                           className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm transition ${
-                            selected ? "border-indigo-400 bg-indigo-50" : "border-slate-200 hover:border-indigo-200"
+                            selected ? "border-primary-400 bg-primary-50" : "border-slate-200 hover:border-primary-200"
                           }`}>
                           <input type="radio" name="pool-resume" checked={selected} disabled={disabled}
                             onChange={() => { update("resumeId", resume.id); update("file", null); }}
-                            className="accent-indigo-700" />
+                            className="accent-primary-700" />
                           <span className="min-w-0 flex-1 truncate text-slate-800">{resume.originalName}</span>
                           {resume.isDefault && (
                             <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Default</span>
@@ -544,11 +544,11 @@ export default function TalentPool() {
                     {resumes.length ? "Or upload a new CV" : "Upload your CV"}
                   </Label>
                   <div className={`rounded-xl border border-dashed p-4 ${errors.cv ? "border-rose-300" : "border-slate-300"}`}>
-                    <Upload size={22} className="mb-3 text-indigo-600" />
+                    <Upload size={22} className="mb-3 text-primary-600" />
                     {values.file ? (
                       <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                         <span className="flex min-w-0 items-center gap-2 text-slate-700">
-                          <FileText size={16} className="shrink-0 text-indigo-600" />
+                          <FileText size={16} className="shrink-0 text-primary-600" />
                           <span className="truncate">{values.file.name}</span>
                         </span>
                         <button type="button" disabled={disabled} onClick={() => update("file", null)}
@@ -601,7 +601,7 @@ export default function TalentPool() {
                   </p>
                 )}
                 <button type="submit" disabled={disabled}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-6 py-3 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50">
                   {busy ? (
                     <><Loader2 size={17} className="animate-spin" /> {busyLabel || "Submitting..."}</>
                   ) : (
@@ -623,7 +623,7 @@ export default function TalentPool() {
                 { icon: ShieldCheck, title: "Consent-based", text: "Only candidates who submit here are added to the talent pool." },
               ].map(({ icon: Icon, title, text }) => (
                 <div key={title} className="flex items-start gap-3">
-                  <Icon size={19} className="shrink-0 text-indigo-700" />
+                  <Icon size={19} className="shrink-0 text-primary-700" />
                   <div>
                     <p className="text-sm font-semibold text-slate-800">{title}</p>
                     <p className="mt-1 text-xs leading-5 text-slate-500">{text}</p>
@@ -636,7 +636,7 @@ export default function TalentPool() {
           <div className="rounded-2xl bg-slate-950 p-6 text-white">
             <h3 className="font-bold">Already found a suitable role?</h3>
             <p className="mt-3 text-sm leading-6 text-slate-300">Apply directly to an open position with your CV.</p>
-            <Link href="/jobs" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-indigo-300 hover:text-white">
+            <Link href="/jobs" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-primary-300 hover:text-white">
               Browse Jobs
               <ArrowRight size={16} />
             </Link>

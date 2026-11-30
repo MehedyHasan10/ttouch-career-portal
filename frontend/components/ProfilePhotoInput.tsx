@@ -71,7 +71,7 @@ export default function ProfilePhotoInput({
           )}
           {busy && (
             <div className="absolute inset-0 flex items-center justify-center bg-white/70">
-              <Loader2 className="animate-spin text-indigo-700" size={24} />
+              <Loader2 className="animate-spin text-primary-700" size={24} />
             </div>
           )}
         </div>
@@ -92,7 +92,7 @@ export default function ProfilePhotoInput({
                 type="button"
                 onClick={() => inputRef.current?.click()}
                 disabled={busy}
-                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 disabled:opacity-60"
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-primary-300 hover:text-primary-700 disabled:opacity-60"
               >
                 <RefreshCw size={14} /> Change
               </button>
@@ -110,7 +110,7 @@ export default function ProfilePhotoInput({
               type="button"
               onClick={() => inputRef.current?.click()}
               disabled={busy}
-              className="inline-flex items-center gap-2 rounded-lg bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-primary-50 px-4 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-100 disabled:opacity-60"
             >
               <Camera size={16} /> {busy ? "Processing..." : "Upload photo"}
             </button>

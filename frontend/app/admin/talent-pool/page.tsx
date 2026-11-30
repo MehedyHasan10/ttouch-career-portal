@@ -58,7 +58,7 @@ type TalentCV = {
 };
 type Department = { id: string; name: string };
 const field =
-  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+  "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50";
 const SORT_OPTIONS = [
   { value: "syncedAt:desc", label: "Recently updated" },
   { value: "joinedAt:desc", label: "Newest joined" },
@@ -115,10 +115,10 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-7 py-9 text-white shadow-xl shadow-slate-200/60">
-          <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-12 -top-24 h-72 w-72 rounded-full bg-primary-500/20 blur-3xl" />
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[.22em] text-indigo-300">
+              <p className="text-xs font-bold uppercase tracking-[.22em] text-primary-300">
                 Recruitment / Candidate database
               </p>
               <h1 className="mt-3 text-3xl font-bold tracking-tight md:text-4xl">
@@ -148,7 +148,7 @@ export default function Page() {
                 {list.response?.poolTotal ?? 0}
               </p>
             </div>
-            <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700">
+            <span className="rounded-xl bg-primary-50 p-3 text-primary-700">
               <Users size={24} />
             </span>
           </div>
@@ -183,7 +183,7 @@ export default function Page() {
                   setDateFrom("");
                   setDateTo("");
                 }}
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-primary-700 hover:bg-primary-50"
               >
                 <FilterX size={16} /> Clear filters
               </button>
@@ -286,7 +286,7 @@ export default function Page() {
                             }
                             title={`View photo of ${cv.user?.name || "candidate"}`}
                             aria-label={`View photo of ${cv.user?.name || "candidate"}`}
-                            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent transition hover:ring-indigo-300"
+                            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent transition hover:ring-primary-300"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -296,7 +296,7 @@ export default function Page() {
                             />
                           </button>
                         ) : (
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-sm font-bold text-indigo-700">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-sm font-bold text-primary-700">
                             {(cv.user?.name || "C").charAt(0).toUpperCase()}
                           </span>
                         )}
@@ -322,7 +322,7 @@ export default function Page() {
                         {cv.departmentNames.map((name) => (
                           <span
                             key={name}
-                            className="whitespace-nowrap rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700"
+                            className="whitespace-nowrap rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-700"
                           >
                             {name}
                           </span>
@@ -335,7 +335,7 @@ export default function Page() {
                         type="button"
                         onClick={() => setPreview(cv as PreviewableResume)}
                         title={cv.originalName ? `Preview ${cv.originalName}` : "Preview CV"}
-                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                        className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-primary-200 bg-primary-50 px-3 py-2 text-xs font-semibold text-primary-700 hover:bg-primary-100"
                       >
                         <Eye size={15} className="shrink-0" /> Preview CV
                       </button>
@@ -347,7 +347,7 @@ export default function Page() {
                           onClick={() => setDetails(cv)}
                           title="View submission details"
                           aria-label={`View talent pool details for ${cv.user?.name || "candidate"}`}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100 disabled:opacity-50"
                         >
                           <Eye size={17} />
                         </button>

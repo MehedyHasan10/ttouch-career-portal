@@ -61,7 +61,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
 };
 
 const field =
-  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 const when = (value: string | null) =>
   value ? new Date(value).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—";
 
@@ -123,7 +123,7 @@ export default function EmailActivityPanel() {
             {STATUS_LABELS[s]} · {counts?.[s] ?? "–"}
           </button>
         ))}
-        <button type="button" onClick={() => void list.refresh()} className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-indigo-700">
+        <button type="button" onClick={() => void list.refresh()} className="ml-auto inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-primary-700">
           <RefreshCw size={15} className={list.loading ? "animate-spin" : ""} /> Refresh
         </button>
       </div>
@@ -196,7 +196,7 @@ export default function EmailActivityPanel() {
                         aria-label={`View email to ${job.to}`}
                         disabled={busy === job.id}
                         onClick={() => void open(job.id)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-200 hover:text-indigo-700"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-primary-200 hover:text-primary-700"
                       >
                         {busy === job.id ? <Loader2 size={15} className="animate-spin" /> : <Eye size={15} />}
                       </button>
@@ -207,7 +207,7 @@ export default function EmailActivityPanel() {
                           aria-label={`Retry email to ${job.to}`}
                           disabled={busy === job.id}
                           onClick={() => void retry(job.id)}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-indigo-200 hover:text-indigo-700"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-primary-200 hover:text-primary-700"
                         >
                           <RefreshCw size={15} />
                         </button>

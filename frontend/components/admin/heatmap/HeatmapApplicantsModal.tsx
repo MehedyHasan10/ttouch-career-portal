@@ -51,7 +51,7 @@ export default function HeatmapApplicantsModal({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Name, email or position"
-            className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+            className="h-10 w-full rounded-xl border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
           />
         </label>
       </div>
@@ -76,7 +76,7 @@ export default function HeatmapApplicantsModal({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={mediaUrl(a.user.imageUrl)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                     ) : (
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-bold text-primary-700">
                         {a.user.name.charAt(0).toUpperCase()}
                       </span>
                     )}

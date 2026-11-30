@@ -24,7 +24,7 @@ const DEVICES: { key: ToggleKey; label: string }[] = [
 
 function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: ReactNode; disabled?: boolean }) {
   return (
-    <label className={`flex items-start justify-between gap-4 rounded-xl border border-slate-200 p-3.5 ${disabled ? "opacity-60" : "cursor-pointer hover:border-indigo-200"}`}>
+    <label className={`flex items-start justify-between gap-4 rounded-xl border border-slate-200 p-3.5 ${disabled ? "opacity-60" : "cursor-pointer hover:border-primary-200"}`}>
       <span className="min-w-0">
         <span className="block text-sm font-semibold text-slate-900">{label}</span>
         {hint && <span className="mt-0.5 block text-xs leading-5 text-slate-500">{hint}</span>}
@@ -35,7 +35,7 @@ function Toggle({ checked, onChange, label, hint, disabled }: { checked: boolean
         checked={checked}
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="mt-1 h-5 w-5 shrink-0 accent-indigo-600"
+        className="mt-1 h-5 w-5 shrink-0 accent-primary-600"
       />
     </label>
   );
@@ -87,7 +87,7 @@ export default function ExamSecurityForm({ value, onChange, disabled }: { value:
               disabled={disabled}
               value={Number.isFinite(value.maxViolations) ? value.maxViolations : ""}
               onChange={(e) => set("maxViolations", e.target.value === "" ? 0 : Number(e.target.value))}
-              className="mt-2 h-10 w-28 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+              className="mt-2 h-10 w-28 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
             />
           </label>
           <Toggle
@@ -106,7 +106,7 @@ export default function ExamSecurityForm({ value, onChange, disabled }: { value:
             disabled={disabled}
             value={value.warningMessage}
             onChange={(e) => set("warningMessage", e.target.value)}
-            className="w-full resize-y rounded-xl border border-slate-200 p-3.5 text-sm leading-6 text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+            className="w-full resize-y rounded-xl border border-slate-200 p-3.5 text-sm leading-6 text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100"
           />
           <span className="mt-1 block text-xs text-slate-500">Shown to the candidate each time a violation is recorded, with how many remain.</span>
         </label>

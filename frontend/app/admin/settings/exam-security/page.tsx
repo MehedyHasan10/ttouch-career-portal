@@ -52,7 +52,7 @@ export default function ExamSecurityPage() {
   return (
     <div className="space-y-6">
       <section>
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Settings</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-700">Settings</p>
         <h1 className="text-2xl font-bold text-slate-900">Exam Security</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-500">
           Default protections for online exams. Each exam can use these or its own settings (Online Exams → shield icon).
@@ -83,7 +83,7 @@ export default function ExamSecurityPage() {
                   type="button"
                   onClick={() => void save()}
                   disabled={saving || !dirty}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700 disabled:opacity-50"
                 >
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />} Save settings
                 </button>

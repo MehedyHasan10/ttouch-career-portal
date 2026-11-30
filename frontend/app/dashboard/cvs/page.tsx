@@ -198,7 +198,7 @@ export default function MyCvs() {
           <div>
             <p className="text-sm font-semibold text-slate-900">
               CV uploads{" "}
-              <span className={canUpload ? "text-indigo-700" : "text-amber-700"}>
+              <span className={canUpload ? "text-primary-700" : "text-amber-700"}>
                 ({loading ? "–" : resumes.length}/{MAX_CVS})
               </span>
             </p>
@@ -206,7 +206,7 @@ export default function MyCvs() {
               {Array.from({ length: MAX_CVS }, (_, i) => (
                 <span
                   key={i}
-                  className={`h-2 w-12 rounded-full ${i < resumes.length ? "bg-indigo-600" : "bg-slate-200"}`}
+                  className={`h-2 w-12 rounded-full ${i < resumes.length ? "bg-primary-600" : "bg-slate-200"}`}
                 />
               ))}
             </div>
@@ -228,7 +228,7 @@ export default function MyCvs() {
             type="button"
             onClick={() => fileInput.current?.click()}
             disabled={!canUpload || uploading || loading}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {uploading ? <Loader2 size={17} className="animate-spin" /> : <UploadCloud size={17} />}
             {uploading ? "Uploading..." : "Upload CV"}
@@ -237,10 +237,10 @@ export default function MyCvs() {
       </section>
 
       {parsed && (
-        <section className="mb-6 rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 sm:p-6">
+        <section className="mb-6 rounded-2xl border border-primary-200 bg-primary-50/60 p-5 sm:p-6">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Sparkles size={19} className="text-indigo-700" />
+              <Sparkles size={19} className="text-primary-700" />
               <h2 className="font-bold text-slate-900">Details found in your CV</h2>
             </div>
             <button
@@ -257,8 +257,8 @@ export default function MyCvs() {
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             {(Object.keys(parsed) as (keyof ParsedFields)[]).map((key) => (
-              <div key={key} className="rounded-lg border border-indigo-100 bg-white p-3">
-                <dt className="text-xs font-bold uppercase text-indigo-700">{FIELD_LABELS[key]}</dt>
+              <div key={key} className="rounded-lg border border-primary-100 bg-white p-3">
+                <dt className="text-xs font-bold uppercase text-primary-700">{FIELD_LABELS[key]}</dt>
                 <dd className="mt-1 line-clamp-4 whitespace-pre-wrap break-words text-sm text-slate-700">
                   {parsed[key]}
                 </dd>
@@ -269,7 +269,7 @@ export default function MyCvs() {
             type="button"
             onClick={applyParsed}
             disabled={applyingParsed}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-60"
+            className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-800 disabled:opacity-60"
           >
             {applyingParsed ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
             Apply to my profile
@@ -301,7 +301,7 @@ export default function MyCvs() {
               return (
                 <li key={resume.id} className="flex flex-col gap-3 px-5 py-4 sm:px-6 lg:flex-row lg:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-[10px] font-bold text-indigo-700">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-[10px] font-bold text-primary-700">
                       {fileKind(resume)}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -313,7 +313,7 @@ export default function MyCvs() {
                           }}
                           className="flex items-center gap-2"
                         >
-                          <div className="flex min-w-0 flex-1 items-center rounded-lg border border-indigo-300 bg-white focus-within:ring-4 focus-within:ring-indigo-50">
+                          <div className="flex min-w-0 flex-1 items-center rounded-lg border border-primary-300 bg-white focus-within:ring-4 focus-within:ring-primary-50">
                             <input
                               autoFocus
                               value={renaming.value}
@@ -329,7 +329,7 @@ export default function MyCvs() {
                             type="submit"
                             disabled={busy}
                             aria-label="Save name"
-                            className="rounded-lg bg-indigo-700 p-2 text-white hover:bg-indigo-800 disabled:opacity-60"
+                            className="rounded-lg bg-primary-700 p-2 text-white hover:bg-primary-800 disabled:opacity-60"
                           >
                             {busy ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
                           </button>
@@ -365,13 +365,13 @@ export default function MyCvs() {
                       <button
                         type="button"
                         onClick={() => setPreview(resume)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-3 py-2 text-xs font-semibold text-white hover:bg-indigo-800"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary-700 px-3 py-2 text-xs font-semibold text-white hover:bg-primary-800"
                       >
                         <Eye size={14} /> Preview
                       </button>
                       <a
                         href={`${API}/api/resumes/${resume.id}/download`}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-primary-300"
                       >
                         <Download size={14} /> Download
                       </a>
@@ -379,7 +379,7 @@ export default function MyCvs() {
                         type="button"
                         onClick={() => setRenaming({ id: resume.id, value: splitName(resume.originalName)[0] })}
                         disabled={Boolean(savingId)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 disabled:opacity-60"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-primary-300 disabled:opacity-60"
                       >
                         <Pencil size={14} /> Rename
                       </button>
@@ -387,7 +387,7 @@ export default function MyCvs() {
                         type="button"
                         onClick={() => makeDefault(resume)}
                         disabled={resume.isDefault || Boolean(savingId)}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-primary-300 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {busy ? <Loader2 size={14} className="animate-spin" /> : <Star size={14} />}
                         {resume.isDefault ? "Default" : "Set default"}

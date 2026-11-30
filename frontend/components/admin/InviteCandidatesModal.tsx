@@ -90,10 +90,10 @@ const emptyFilters = {
 };
 
 const field =
-  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 const caption = "mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500";
 const primary =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
 
@@ -340,7 +340,7 @@ export default function InviteCandidatesModal({
         <p className="text-sm text-slate-600">
           <strong className="text-slate-900">{selected.size.toLocaleString()}</strong> candidate{selected.size === 1 ? "" : "s"} selected
           {selected.size > 0 && (
-            <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-xs font-semibold text-indigo-700 hover:underline">
+            <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-xs font-semibold text-primary-700 hover:underline">
               Clear
             </button>
           )}
@@ -383,8 +383,8 @@ export default function InviteCandidatesModal({
     >
       {phase === "confirm" ? (
         <div className="mx-auto max-w-xl space-y-4 p-6 text-sm text-slate-700">
-          <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-            <Send size={20} className="mt-0.5 shrink-0 text-indigo-600" />
+          <div className="flex items-start gap-3 rounded-2xl border border-primary-100 bg-primary-50/60 p-4">
+            <Send size={20} className="mt-0.5 shrink-0 text-primary-600" />
             <div>
               <p className="text-base font-bold text-slate-900">
                 Send the exam invitation to {selected.size.toLocaleString()} candidate{selected.size === 1 ? "" : "s"}?
@@ -568,7 +568,7 @@ export default function InviteCandidatesModal({
                       checked={pageAllSelected}
                       disabled={!pageSelectable.length}
                       onChange={togglePage}
-                      className="h-4 w-4 accent-indigo-600"
+                      className="h-4 w-4 accent-primary-600"
                     />
                   </th>
                   <th className="px-3 py-3">Candidate</th>
@@ -587,7 +587,7 @@ export default function InviteCandidatesModal({
                     <tr
                       key={c.id}
                       onClick={() => selectable && toggle(c.id)}
-                      className={`${selectable ? "cursor-pointer hover:bg-slate-50" : "bg-slate-50/50 text-slate-400"} ${selected.has(c.id) ? "bg-indigo-50/60" : ""}`}
+                      className={`${selectable ? "cursor-pointer hover:bg-slate-50" : "bg-slate-50/50 text-slate-400"} ${selected.has(c.id) ? "bg-primary-50/60" : ""}`}
                     >
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <input
@@ -597,7 +597,7 @@ export default function InviteCandidatesModal({
                           disabled={!selectable}
                           title={selectable ? undefined : "Already invited to this exam"}
                           onChange={() => toggle(c.id)}
-                          className="h-4 w-4 accent-indigo-600"
+                          className="h-4 w-4 accent-primary-600"
                         />
                       </td>
                       <td className="px-3 py-3">
@@ -606,7 +606,7 @@ export default function InviteCandidatesModal({
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={mediaUrl(c.user.imageUrl)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                           ) : (
-                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-bold text-primary-700">
                               {c.user.name.charAt(0).toUpperCase()}
                             </span>
                           )}

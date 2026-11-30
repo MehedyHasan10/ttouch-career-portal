@@ -26,7 +26,7 @@ export default function EmailSettingsPage() {
   return (
     <div className="space-y-6">
       <section>
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-700">Settings</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-primary-700">Settings</p>
         <h1 className="text-2xl font-bold text-slate-900">Email Settings</h1>
         <p className="mt-1 text-sm text-slate-500">
           Configure the mail server, edit the emails candidates receive and follow every email that was sent.
@@ -42,7 +42,7 @@ export default function EmailSettingsPage() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
-              tab === id ? "border-indigo-600 text-indigo-700" : "border-transparent text-slate-500 hover:text-slate-800"
+              tab === id ? "border-primary-600 text-primary-700" : "border-transparent text-slate-500 hover:text-slate-800"
             }`}
           >
             <Icon size={17} /> {label}

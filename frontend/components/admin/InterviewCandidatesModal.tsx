@@ -45,7 +45,7 @@ const emptyFilters = {
 };
 
 const field =
-  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-800 outline-none focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 const caption = "mb-1 block text-[11px] font-bold uppercase tracking-wide text-slate-500";
 const secondary =
   "inline-flex h-10 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
@@ -148,12 +148,12 @@ export default function InterviewCandidatesModal({
           <p className="text-sm text-slate-600">
             <strong className="text-slate-900">{selected.length}</strong> candidate{selected.length === 1 ? "" : "s"} selected
             {selected.length > 0 && (
-              <button type="button" onClick={() => onChange([])} className="ml-2 text-xs font-semibold text-indigo-700 hover:underline">
+              <button type="button" onClick={() => onChange([])} className="ml-2 text-xs font-semibold text-primary-700 hover:underline">
                 Clear
               </button>
             )}
           </p>
-          <button type="button" onClick={onClose} className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700">
+          <button type="button" onClick={onClose} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700">
             Done
           </button>
         </div>
@@ -251,7 +251,7 @@ export default function InterviewCandidatesModal({
                   checked={pageAllSelected}
                   disabled={!selectable.length}
                   onChange={togglePage}
-                  className="h-4 w-4 accent-indigo-600"
+                  className="h-4 w-4 accent-primary-600"
                 />
               </th>
               <th className="px-3 py-3">Candidate</th>
@@ -271,7 +271,7 @@ export default function InterviewCandidatesModal({
                 <tr
                   key={c.id}
                   onClick={() => canSelect && toggle(c)}
-                  className={`${canSelect ? "cursor-pointer hover:bg-slate-50" : "bg-slate-50/50 text-slate-400"} ${isSelected ? "bg-indigo-50/60" : ""}`}
+                  className={`${canSelect ? "cursor-pointer hover:bg-slate-50" : "bg-slate-50/50 text-slate-400"} ${isSelected ? "bg-primary-50/60" : ""}`}
                 >
                   <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                     <input
@@ -281,7 +281,7 @@ export default function InterviewCandidatesModal({
                       disabled={!canSelect}
                       title={canSelect ? undefined : "Already has an upcoming interview"}
                       onChange={() => toggle(c)}
-                      className="h-4 w-4 accent-indigo-600"
+                      className="h-4 w-4 accent-primary-600"
                     />
                   </td>
                   <td className="px-3 py-3">
@@ -290,13 +290,13 @@ export default function InterviewCandidatesModal({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={mediaUrl(c.user.imageUrl)} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover" />
                       ) : (
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-sm font-bold text-indigo-700">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-bold text-primary-700">
                           {c.user.name.charAt(0).toUpperCase()}
                         </span>
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-slate-900">
-                          {order && <span className="mr-1.5 rounded bg-indigo-600 px-1.5 py-0.5 text-[10px] font-bold text-white">#{order}</span>}
+                          {order && <span className="mr-1.5 rounded bg-primary-600 px-1.5 py-0.5 text-[10px] font-bold text-white">#{order}</span>}
                           {c.user.name}
                         </p>
                         <p className="truncate text-xs text-slate-500">{c.user.email}</p>

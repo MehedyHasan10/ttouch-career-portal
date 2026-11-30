@@ -105,7 +105,7 @@ export default function Dashboard() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <section className="rounded-3xl bg-slate-950 px-6 py-7 text-white md:px-8">
-        <p className="text-xs font-bold uppercase tracking-widest text-indigo-300">
+        <p className="text-xs font-bold uppercase tracking-widest text-primary-300">
           Candidate Workspace
         </p>
         <h1 className="mt-3 text-2xl font-bold sm:text-3xl">
@@ -117,7 +117,7 @@ export default function Dashboard() {
         <div className="mt-5 flex flex-wrap gap-3">
           <Link
             href="/jobs"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-400"
+            className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-700"
           >
             <BriefcaseBusiness size={17} />
             Browse Jobs
@@ -145,7 +145,7 @@ export default function Dashboard() {
           <Link
             key={label}
             href={href}
-            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200 sm:p-5"
+            className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-primary-200 sm:p-5"
           >
             <div className="min-w-0">
               <p className="truncate text-xs text-slate-500 sm:text-sm">{label}</p>
@@ -153,7 +153,7 @@ export default function Dashboard() {
                 {loading ? "—" : value}
               </p>
             </div>
-            <div className="hidden rounded-xl bg-indigo-50 p-3 text-indigo-700 sm:block">
+            <div className="hidden rounded-xl bg-primary-50 p-3 text-primary-700 sm:block">
               <Icon size={22} />
             </div>
           </Link>
@@ -166,7 +166,7 @@ export default function Dashboard() {
             <h2 className="text-lg font-bold text-slate-900">My Information</h2>
             <Link
               href="/profile"
-              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+              className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
             >
               <PencilLine size={14} />
               Edit
@@ -178,7 +178,7 @@ export default function Dashboard() {
           ) : user ? (
             <>
               <div className="mt-5 flex flex-col items-center text-center">
-                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 ring-4 ring-indigo-50">
+                <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-slate-100 text-slate-400 ring-4 ring-primary-50">
                   {user.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={mediaUrl(user.imageUrl)} alt={user.name} className="h-full w-full object-cover" />
@@ -221,7 +221,7 @@ export default function Dashboard() {
                     {skills.map((skill) => (
                       <span
                         key={skill}
-                        className="rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700"
+                        className="rounded-lg bg-primary-50 px-2.5 py-1 text-xs font-semibold text-primary-700"
                       >
                         {skill}
                       </span>
@@ -240,7 +240,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">Recent Applications</h2>
               {applications.length > RECENT_COUNT && (
-                <Link href="/dashboard/applications" className="text-xs font-semibold text-indigo-700 hover:underline">
+                <Link href="/dashboard/applications" className="text-xs font-semibold text-primary-700 hover:underline">
                   View all ({applications.length})
                 </Link>
               )}
@@ -257,7 +257,7 @@ export default function Dashboard() {
               <h2 className="text-lg font-bold text-slate-900">
                 My CVs <span className="text-sm font-medium text-slate-500">({resumes.length}/{MAX_CVS})</span>
               </h2>
-              <Link href="/dashboard/cvs" className="text-xs font-semibold text-indigo-700 hover:underline">
+              <Link href="/dashboard/cvs" className="text-xs font-semibold text-primary-700 hover:underline">
                 Manage CVs
               </Link>
             </div>
@@ -266,7 +266,7 @@ export default function Dashboard() {
             ) : resumes.length === 0 ? (
               <div className="px-6 py-10 text-center text-sm text-slate-500">
                 You haven&apos;t uploaded a CV yet.{" "}
-                <Link href="/dashboard/cvs" className="font-semibold text-indigo-700 hover:underline">
+                <Link href="/dashboard/cvs" className="font-semibold text-primary-700 hover:underline">
                   Upload one
                 </Link>
               </div>
@@ -275,7 +275,7 @@ export default function Dashboard() {
                 {resumes.map((resume) => (
                   <li key={resume.id} className="flex items-center justify-between gap-3 px-6 py-3">
                     <div className="flex min-w-0 items-center gap-2">
-                      <FileText size={17} className="shrink-0 text-indigo-600" />
+                      <FileText size={17} className="shrink-0 text-primary-600" />
                       <span className="truncate text-sm font-medium text-slate-800">{resume.originalName}</span>
                       {resume.isDefault && (
                         <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
@@ -286,7 +286,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => setPreview(resume)}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary-700 hover:bg-primary-50"
                     >
                       <Eye size={14} /> Preview
                     </button>
@@ -299,10 +299,10 @@ export default function Dashboard() {
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div className="flex items-center justify-between gap-3">
               <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                <Sparkles size={18} className="text-indigo-600" />
+                <Sparkles size={18} className="text-primary-600" />
                 Talent Pool
               </h2>
-              <Link href="/talent-pool" className="text-xs font-semibold text-indigo-700 hover:underline">
+              <Link href="/talent-pool" className="text-xs font-semibold text-primary-700 hover:underline">
                 {pool ? "Update details" : "Join now"}
               </Link>
             </div>
@@ -321,7 +321,7 @@ export default function Dashboard() {
                       <button
                         type="button"
                         onClick={() => setPreview(pool.resume!)}
-                        className="inline-flex max-w-full items-center gap-1 font-medium text-indigo-700 hover:underline"
+                        className="inline-flex max-w-full items-center gap-1 font-medium text-primary-700 hover:underline"
                       >
                         <Eye size={13} className="shrink-0" />
                         <span className="truncate">{pool.resume.originalName}</span>

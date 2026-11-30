@@ -59,8 +59,8 @@ export default function MyApplications() {
               onClick={() => setFilter(key)}
               className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition ${
                 filter === key
-                  ? "bg-indigo-700 text-white"
-                  : "border border-slate-200 bg-white text-slate-600 hover:border-indigo-300"
+                  ? "bg-primary-700 text-white"
+                  : "border border-slate-200 bg-white text-slate-600 hover:border-primary-300"
               }`}
             >
               {label} ({loading ? "–" : count})

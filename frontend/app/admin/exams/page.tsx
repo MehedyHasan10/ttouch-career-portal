@@ -75,15 +75,15 @@ const plainText = (html: string) =>
     .replace(/&nbsp;/g, " ")
     .trim();
 const field =
-  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100";
+  "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-100";
 const caption =
   "mb-2 block text-xs font-bold uppercase tracking-wide text-slate-600";
 const primary =
-  "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40";
 const iconButton =
-  "inline-flex h-10 w-10 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600";
+  "inline-flex h-10 w-10 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600";
 
 const SORTS = [
   { value: "createdAt:desc", label: "Newest first" },
@@ -206,10 +206,10 @@ export default function Page() {
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
         <section className="relative overflow-hidden rounded-3xl bg-slate-950 px-7 py-8 text-white shadow-xl shadow-slate-200/60 sm:px-9">
-          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-primary-500/20 blur-3xl" />
           <div className="relative flex flex-wrap items-center justify-between gap-5">
             <div>
-              <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-indigo-300">
+              <p className="mb-2 text-xs font-bold uppercase tracking-[0.22em] text-primary-300">
                 Recruitment Management / Assessments
               </p>
               <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
@@ -245,7 +245,7 @@ export default function Page() {
                   {value ?? "—"}
                 </p>
               </div>
-              <span className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
+              <span className="rounded-xl bg-primary-50 p-3 text-primary-600">
                 <Icon size={21} />
               </span>
             </div>
@@ -329,7 +329,7 @@ export default function Page() {
                   type="checkbox"
                   checked={published}
                   onChange={(e) => setPublished(e.target.checked)}
-                  className="h-4 w-4 accent-indigo-600"
+                  className="h-4 w-4 accent-primary-600"
                 />{" "}
                 Publish immediately
               </label>
@@ -342,7 +342,7 @@ export default function Page() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-100 text-sm font-bold text-indigo-700">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-100 text-sm font-bold text-primary-700">
                         {index + 1}
                       </span>
                       <div>
@@ -417,7 +417,7 @@ export default function Page() {
                           {q.options.map((option, optionIndex) => (
                             <label
                               key={optionIndex}
-                              className={`flex items-center gap-3 rounded-xl border p-3 ${q.correctOption === optionIndex ? "border-indigo-300 bg-indigo-50/60" : "border-slate-200"}`}
+                              className={`flex items-center gap-3 rounded-xl border p-3 ${q.correctOption === optionIndex ? "border-primary-300 bg-primary-50/60" : "border-slate-200"}`}
                             >
                               <input
                                 type="radio"
@@ -428,7 +428,7 @@ export default function Page() {
                                     correctOption: optionIndex,
                                   })
                                 }
-                                className="h-4 w-4 accent-indigo-600"
+                                className="h-4 w-4 accent-primary-600"
                               />
                               <span className="text-xs font-bold text-slate-500">
                                 {String.fromCharCode(65 + optionIndex)}
@@ -494,7 +494,7 @@ export default function Page() {
                 Search exams, invite candidates and follow invitation delivery.
               </p>
             </div>
-            <span className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+            <span className="rounded-lg bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700">
               {exams.total} exams
             </span>
           </div>
@@ -626,7 +626,7 @@ export default function Page() {
                               },
                             })
                           }
-                          className={`${iconButton} bg-indigo-50 text-indigo-700 hover:bg-indigo-100`}
+                          className={`${iconButton} bg-primary-50 text-primary-700 hover:bg-primary-100`}
                         >
                           <Send size={17} />
                         </button>
