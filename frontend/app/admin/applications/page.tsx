@@ -7,6 +7,15 @@ import { API, patch, mediaUrl } from "@/lib/api";
 
 import { useAdminData } from "@/components/admin/useAdminData";
 
+import {
+  dayEndIso,
+  dayStartIso,
+  useDebouncedValue,
+  usePagedList,
+} from "@/components/admin/usePagedList";
+
+import Pagination from "@/components/admin/Pagination";
+
 import { useAction } from "@/components/admin/useAction";
 
 import AdminGate from "@/components/admin/AdminGate";
@@ -15,12 +24,14 @@ import ApplicationDetailsModal from "@/components/admin/ApplicationDetailsModal"
 
 import ImageLightbox from "@/components/admin/ImageLightbox";
 
-import { applicationStatuses, Status } from "@/components/admin/ui";
+import { applicationStatuses, Status, type Item } from "@/components/admin/ui";
 
 import toast from "react-hot-toast";
 
 import {
+  AlertCircle,
   ArrowDownToLine,
+  ArrowUpDown,
   BriefcaseBusiness,
   CalendarDays,
   CheckCircle2,
@@ -56,21 +67,24 @@ function displayDate(value: unknown) {
       });
 }
 
-function localDateKey(value: unknown) {
-  if (typeof value !== "string" || !value) return "";
+const sortOptions = [
+  { value: "newest", label: "Newest first", sort: "createdAt", order: "desc" },
 
-  const date = new Date(value);
+  { value: "oldest", label: "Oldest first", sort: "createdAt", order: "asc" },
 
-  if (Number.isNaN(date.getTime())) return "";
+  { value: "name-asc", label: "Name A–Z", sort: "name", order: "asc" },
 
-  const year = date.getFullYear();
+  { value: "name-desc", label: "Name Z–A", sort: "name", order: "desc" },
 
-  const month = String(date.getMonth() + 1).padStart(2, "0");
+  { value: "status", label: "Status", sort: "status", order: "asc" },
 
-  const day = String(date.getDate()).padStart(2, "0");
+  { value: "position", label: "Position", sort: "job", order: "asc" },
+] as const;
 
-  return `${year}-${month}-${day}`;
-}
+type SortValue = (typeof sortOptions)[number]["value"];
+
+/** Counts by status of every application matching the filters. */
+type ApplicationStats = { stats?: Record<string, number> };
 
 type PreviewState = {
   name: string;
@@ -83,13 +97,14 @@ type PreviewState = {
 };
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData([
-    "applications",
-
-    "departments",
-  ]);
-
-  const action = useAction(refresh);
+  // The session user (for AdminGate) and the department dropdown; the
+  // applications themselves are loaded a page at a time below.
+  const {
+    data,
+    user,
+    loading,
+    refresh: refreshDepartments,
+  } = useAdminData(["departments"]);
 
   const [search, setSearch] = useState("");
 
@@ -100,6 +115,31 @@ export default function Page() {
   const [fromDate, setFromDate] = useState("");
 
   const [toDate, setToDate] = useState("");
+
+  const [sortValue, setSortValue] = useState<SortValue>("newest");
+
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+
+  const sort =
+    sortOptions.find((option) => option.value === sortValue) ?? sortOptions[0];
+
+  const list = usePagedList<Item, ApplicationStats>("/admin/applications", {
+    search: debouncedSearch,
+
+    status: statusFilter,
+
+    departmentId: departmentFilter,
+
+    from: dayStartIso(fromDate),
+
+    to: dayEndIso(toDate),
+
+    sort: sort.sort,
+
+    order: sort.order,
+  });
+
+  const action = useAction(list.refresh);
 
   const [preview, setPreview] = useState<PreviewState | null>(null);
 
@@ -115,7 +155,7 @@ export default function Page() {
 
   const [updatingId, setUpdatingId] = useState<string | null>(null);
 
-  const applications = data.applications || [];
+  const applications = list.items;
 
   const departments = data.departments || [];
 
@@ -133,29 +173,9 @@ export default function Page() {
     );
   };
 
-  const departmentNames = Array.from(
-    new Set([
-      ...departments.map((d: any) => String(d.name || "")).filter(Boolean),
-
-      ...applications.map(departmentName),
-    ]),
-  ).sort((a, b) => a.localeCompare(b));
-
-  const filtered = applications.filter((app: any) => {
-    const term =
-      `${app.user?.name || ""} ${app.user?.email || ""} ${app.job?.title || ""} ${departmentName(app)}`.toLowerCase();
-
-    const submitted = localDateKey(app.createdAt);
-
-    return (
-      term.includes(search.trim().toLowerCase()) &&
-      (statusFilter === "ALL" || app.status === statusFilter) &&
-      (departmentFilter === "ALL" ||
-        departmentName(app) === departmentFilter) &&
-      (!fromDate || (submitted !== "" && submitted >= fromDate)) &&
-      (!toDate || (submitted !== "" && submitted <= toDate))
-    );
-  });
+  const departmentOptions = departments
+    .filter((department: any) => department.id && department.name)
+    .sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
 
   const hasFilters = Boolean(
     search ||
@@ -165,15 +185,17 @@ export default function Page() {
     departmentFilter !== "ALL",
   );
 
-  const shortlisted = filtered.filter(
-    (app: any) => app.status === "SHORTLISTED",
-  ).length;
+  // Totals across every page of the filtered set, not just this page.
+  const stats = list.response?.stats ?? {};
 
-  const interviewing = filtered.filter(
-    (app: any) => app.status === "INTERVIEW",
-  ).length;
+  const shortlisted = stats.SHORTLISTED ?? 0;
 
-  const hired = filtered.filter((app: any) => app.status === "HIRED").length;
+  const interviewing = stats.INTERVIEW ?? 0;
+
+  const hired = stats.HIRED ?? 0;
+
+  // Nothing loaded yet (first request in flight): show a loader, not "no results".
+  const firstLoad = list.loading && !list.response;
 
   function clearFilters() {
     setSearch("");
@@ -305,7 +327,19 @@ export default function Page() {
 
             <button
               type="button"
-              onClick={() => void refresh()}
+              onClick={() =>
+                void Promise.all([
+                  list.refresh(),
+
+                  refreshDepartments().catch((error: unknown) =>
+                    toast.error(
+                      error instanceof Error
+                        ? error.message
+                        : "Unable to load departments",
+                    ),
+                  ),
+                ])
+              }
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-semibold text-white transition hover:bg-white/20"
             >
               <RefreshCw size={16} /> Refresh data
@@ -318,7 +352,7 @@ export default function Page() {
             {
               title: "Matching Applications",
 
-              value: filtered.length,
+              value: list.total,
 
               icon: Users,
 
@@ -362,8 +396,10 @@ export default function Page() {
               <div>
                 <p className="text-sm font-medium text-slate-500">{title}</p>
 
-                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-                  {value}
+                <p
+                  className={`mt-2 text-3xl font-bold tracking-tight text-slate-900 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+                >
+                  {firstLoad ? "—" : value.toLocaleString()}
                 </p>
               </div>
 
@@ -383,20 +419,58 @@ export default function Page() {
                 Application Directory
               </h2>
 
-              <p className="mt-1 text-sm text-slate-500">
-                Showing {filtered.length} of {applications.length} applications
+              <p className="mt-1 flex items-center gap-2 text-sm text-slate-500">
+                {firstLoad
+                  ? "Loading applications…"
+                  : `${list.total.toLocaleString()} ${hasFilters ? "matching " : ""}application${list.total === 1 ? "" : "s"}`}
+
+                {list.loading && !firstLoad && (
+                  <span className="inline-flex items-center gap-1 text-xs text-indigo-600">
+                    <Loader2 size={13} className="animate-spin" /> Updating
+                  </span>
+                )}
               </p>
             </div>
 
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
-              >
-                <FilterX size={16} /> Clear filters
-              </button>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {hasFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-50"
+                >
+                  <FilterX size={16} /> Clear filters
+                </button>
+              )}
+
+              <label className="flex items-center gap-2">
+                <span className="flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <ArrowUpDown size={13} /> Sort by
+                </span>
+
+                <span className="relative block">
+                  <select
+                    aria-label="Sort applications"
+                    className="h-10 min-w-[170px] appearance-none rounded-xl border border-slate-200 bg-white pl-3 pr-9 text-sm text-slate-700 outline-none transition focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+                    value={sortValue}
+                    onChange={(event) =>
+                      setSortValue(event.target.value as SortValue)
+                    }
+                  >
+                    {sortOptions.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  <ChevronDown
+                    size={16}
+                    className="pointer-events-none absolute right-3 top-3 text-slate-400"
+                  />
+                </span>
+              </label>
+            </div>
           </div>
 
           <div className="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-5 md:grid-cols-2 md:p-7 xl:grid-cols-12">
@@ -433,9 +507,9 @@ export default function Page() {
                 >
                   <option value="ALL">All departments</option>
 
-                  {departmentNames.map((name) => (
-                    <option key={name} value={name}>
-                      {name}
+                  {departmentOptions.map((department: any) => (
+                    <option key={department.id} value={String(department.id)}>
+                      {department.name}
                     </option>
                   ))}
                 </select>
@@ -503,7 +577,27 @@ export default function Page() {
             </label>
           </div>
 
-          <div className="overflow-x-auto">
+          {list.error && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-rose-100 bg-rose-50 px-5 py-3 text-sm text-rose-700 md:px-7"
+            >
+              <span className="flex items-center gap-2">
+                <AlertCircle size={16} className="shrink-0" />
+                {list.error}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => void list.refresh()}
+                className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <RefreshCw size={14} /> Try again
+              </button>
+            </div>
+          )}
+
+          <div className="overflow-x-auto" aria-busy={list.loading}>
             <table className="w-full min-w-[1100px] text-left text-sm">
               <thead className="bg-white text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <tr>
@@ -532,8 +626,11 @@ export default function Page() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
-                {filtered.map((app: any) => {
+              {/* Rows of the previous page stay visible (dimmed) until the next arrives. */}
+              <tbody
+                className={`divide-y divide-slate-100 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+              >
+                {applications.map((app: any) => {
                   const resumeId = app.resume?.id
                     ? String(app.resume.id)
                     : null;
@@ -669,7 +766,15 @@ export default function Page() {
               </tbody>
             </table>
 
-            {!filtered.length && (
+            {firstLoad && (
+              <div className="flex flex-col items-center gap-3 px-6 py-16 text-center text-slate-500">
+                <Loader2 size={28} className="animate-spin text-indigo-600" />
+
+                <p className="text-sm">Loading applications…</p>
+              </div>
+            )}
+
+            {!applications.length && !firstLoad && !list.error && (
               <div className="flex flex-col items-center px-6 py-16 text-center">
                 <FileText size={32} className="text-slate-300" />
 
@@ -694,12 +799,18 @@ export default function Page() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/50 px-5 py-4 text-xs text-slate-500 md:px-7">
-            <span>
-              Candidate data is visible to authorized recruitment staff.
-            </span>
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="applications"
+          />
 
-            <span>{filtered.length} results</span>
+          <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500 md:px-7">
+            Candidate data is visible to authorized recruitment staff.
           </div>
         </section>
       </div>

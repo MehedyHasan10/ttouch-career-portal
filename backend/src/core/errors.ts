@@ -4,9 +4,21 @@ import multer from "multer";
 import { ZodError } from "zod";
 import { formatZodError } from "./validation.js";
 
+/** An error with an HTTP status and a message safe to show the user. */
+export class HttpError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 export function registerErrorHandler() {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) return res.status(400).json(formatZodError(err));
+
+    if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
 
     if (err instanceof multer.MulterError)
       return res.status(400).json({

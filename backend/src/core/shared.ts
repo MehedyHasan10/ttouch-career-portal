@@ -30,8 +30,6 @@ import path from "node:path";
 
 import fs from "node:fs";
 
-import nodemailer from "nodemailer";
-
 import { z, ZodError } from "zod";
 
 import { describeDevice } from "./device.js";
@@ -386,37 +384,6 @@ const publicUser = (u: any) => ({
   imageUrl: u.imageUrl ? userPhotoPath(u.id) : null,
 });
 
-async function mail(to: string, subject: string, text: string) {
-  if (!process.env.SMTP_HOST) {
-    console.log("[DEV EMAIL]", to, subject, text);
-
-    return;
-  }
-
-  const tx = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-
-    port: Number(process.env.SMTP_PORT || 587),
-
-    secure: Number(process.env.SMTP_PORT || 587) === 465,
-
-    auth: {
-      user: process.env.SMTP_USER,
-
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
-  await tx.sendMail({
-    from: process.env.SMTP_FROM,
-
-    to,
-
-    subject,
-
-    text,
-  });
-}
 
 export {
   app,
@@ -435,7 +402,6 @@ export {
   resolveSession,
   SESSION_COOKIE,
   publicUser,
-  mail,
   extractCV,
   evaluateAnswer,
   z,

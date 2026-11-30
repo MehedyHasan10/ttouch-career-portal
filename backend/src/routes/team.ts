@@ -1,6 +1,8 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
 import { sendPhoto, teamPhotoPath } from "../core/photos.js";
+import { isPaged, pageParams, paged, queryText, sortParams, querySearch } from "../core/pagination.js";
 
 const router = Router();
 
@@ -33,29 +35,71 @@ const updateSchema = z
   })
   .strict();
 
+const memberSelect = {
+  id: true,
+  name: true,
+  designation: true,
+  bio: true,
+  departmentId: true,
+  department: true,
+  order: true,
+} as const;
+
+// Public directory (full array, display order) and, with `page`/`pageSize`,
+// the admin list: `search` (name, designation, bio, department), `departmentId`
+// ("UNASSIGNED" for none) and `sort` = order | name. Extra: `totalMembers`.
 router.get(
   "/api/team",
-  wrap(async (_req, res) => {
+  wrap(async (req, res) => {
     // Photos are linked, not embedded; see core/photos.ts.
-    const [members, withPhoto] = await Promise.all([
+    const withPhotos = async <T extends { id: string }>(members: T[]) => {
+      const withPhoto = await db.teamMember.findMany({
+        where: { id: { in: members.map((m) => m.id) }, imageUrl: { not: null } },
+        select: { id: true },
+      });
+      const photoIds = new Set(withPhoto.map((m) => m.id));
+      return members.map((m) => ({ ...m, imageUrl: photoIds.has(m.id) ? teamPhotoPath(m.id) : null }));
+    };
+
+    if (!isPaged(req)) {
+      const members = await db.teamMember.findMany({ select: memberSelect, orderBy: { order: "asc" } });
+      res.json(await withPhotos(members));
+      return;
+    }
+
+    const params = pageParams(req);
+    const search = querySearch(req);
+    const departmentId = queryText(req, "departmentId");
+    const sort = sortParams(req, ["order", "name"] as const, "order", "asc");
+
+    const contains = (value: string) => ({ contains: value, mode: "insensitive" as const });
+    const where: Prisma.TeamMemberWhereInput = {
+      ...(search
+        ? {
+            OR: [
+              { name: contains(search) },
+              { designation: contains(search) },
+              { bio: contains(search) },
+              { department: { name: contains(search) } },
+            ],
+          }
+        : {}),
+      ...(departmentId ? { departmentId: departmentId === "UNASSIGNED" ? null : departmentId } : {}),
+    };
+
+    const [members, total, totalMembers] = await Promise.all([
       db.teamMember.findMany({
-        select: {
-          id: true,
-          name: true,
-          designation: true,
-          bio: true,
-          departmentId: true,
-          department: true,
-          order: true,
-        },
-        orderBy: { order: "asc" },
+        where,
+        select: memberSelect,
+        orderBy: [{ [sort.key]: sort.order }, ...(sort.key === "order" ? [{ name: "asc" as const }] : []), { id: "asc" }],
+        skip: params.skip,
+        take: params.take,
       }),
-      db.teamMember.findMany({ where: { imageUrl: { not: null } }, select: { id: true } }),
+      db.teamMember.count({ where }),
+      db.teamMember.count(),
     ]);
-    const photoIds = new Set(withPhoto.map((m) => m.id));
-    res.json(
-      members.map((m) => ({ ...m, imageUrl: photoIds.has(m.id) ? teamPhotoPath(m.id) : null })),
-    );
+
+    res.json(paged(await withPhotos(members), total, params, { totalMembers }));
   }),
 );
 

@@ -10,7 +10,6 @@ import {
   staff,
   wrap,
   publicUser,
-  mail,
   extractCV,
   evaluateAnswer,
   z,
@@ -20,8 +19,20 @@ import {
   bcrypt,
   jwt,
 } from "../core/shared.js";
+import { Prisma, type ApplicationStatus } from "@prisma/client";
 import { formatShift, readShifts } from "../core/shifts.js";
 import { linkUserPhotos } from "../core/photos.js";
+import {
+  dateRange,
+  isPaged,
+  paged,
+  pageParams,
+  queryEnum,
+  queryText,
+  sortParams,
+  querySearch,
+} from "../core/pagination.js";
+import { notifyApplication, STATUS_TEMPLATES } from "../core/email/notify.js";
 import {
   skillList,
   lastDegree,
@@ -126,6 +137,8 @@ router.post(
       touchTalentPool(db, userId),
     ]);
 
+    await notifyApplication("APPLICATION_CONFIRMATION", application.id);
+
     res.status(201).json(application);
   }),
 );
@@ -168,6 +181,27 @@ router.get(
   ),
 );
 
+const APPLICATION_STATUSES = [
+  "APPLIED",
+  "SHORTLISTED",
+  "EXAM_INVITED",
+  "EXAM_COMPLETED",
+  "INTERVIEW",
+  "REJECTED",
+  "HIRED",
+] as const satisfies readonly ApplicationStatus[];
+
+/** What the admin application list returns per row. */
+const adminApplicationInclude = {
+  user: {
+    // Not imageUrl: photos are linked rather than embedded.
+    select: { id: true, name: true, email: true, phone: true, headline: true },
+  },
+  job: { include: { department: true } },
+  resume: { select: { id: true, originalName: true } },
+  attempts: { select: { id: true, status: true, score: true } },
+} satisfies Prisma.ApplicationInclude;
+
 router.get(
   "/api/admin/applications",
 
@@ -175,53 +209,91 @@ router.get(
 
   roles("ADMIN", "HR", "REVIEWER"),
 
-  wrap(async (_req, res) => {
-    const applications = await db.application.findMany({
-        include: {
-          user: {
-            // Not imageUrl: photos are linked below rather than embedded.
-            select: {
-              id: true,
-
-              name: true,
-
-              email: true,
-
-              phone: true,
-
-              headline: true,
-            },
-          },
-
-          job: { include: { department: true } },
-
-          resume: {
-            select: {
-              id: true,
-
-              originalName: true,
-            },
-          },
-
-          attempts: {
-            select: {
-              id: true,
-
-              status: true,
-
-              score: true,
-            },
-          },
-        },
-
-        orderBy: {
-          createdAt: "desc",
-        },
+  wrap(async (req, res) => {
+    // Without page/pageSize this is the full list (used by the interviews
+    // page and others); with them, one filtered and sorted page plus counts
+    // by status of everything that matches.
+    if (!isPaged(req)) {
+      const applications = await db.application.findMany({
+        include: adminApplicationInclude,
+        orderBy: { createdAt: "desc" },
       });
+
+      const users = await linkUserPhotos(applications.map((a) => a.user));
+
+      return res.json(applications.map((a, i) => ({ ...a, user: users[i] })));
+    }
+
+    const params = pageParams(req);
+    const search = querySearch(req);
+    const status = queryEnum(req, "status", APPLICATION_STATUSES);
+    const departmentId = queryText(req, "departmentId", 40);
+    const createdAt = dateRange(req);
+    const sort = sortParams(req, ["createdAt", "name", "status", "job"] as const, "createdAt");
+
+    const contains = search ? { contains: search, mode: "insensitive" as const } : undefined;
+
+    const where: Prisma.ApplicationWhereInput = {
+      ...(status ? { status } : {}),
+      ...(createdAt ? { createdAt } : {}),
+      ...(departmentId ? { job: { departmentId } } : {}),
+      ...(contains
+        ? {
+            OR: [
+              { user: { name: contains } },
+              { user: { email: contains } },
+              { job: { title: contains } },
+              { job: { department: { name: contains } } },
+            ],
+          }
+        : {}),
+    };
+
+    const primary: Prisma.ApplicationOrderByWithRelationInput =
+      sort.key === "name"
+        ? { user: { name: sort.order } }
+        : sort.key === "job"
+          ? { job: { title: sort.order } }
+          : { [sort.key]: sort.order };
+
+    // Ties fall back to newest first, then id, so pages never overlap.
+    const orderBy: Prisma.ApplicationOrderByWithRelationInput[] =
+      sort.key === "createdAt"
+        ? [primary, { id: "asc" }]
+        : [primary, { createdAt: "desc" }, { id: "asc" }];
+
+    const [applications, groups] = await Promise.all([
+      db.application.findMany({
+        where,
+        include: adminApplicationInclude,
+        orderBy,
+        skip: params.skip,
+        take: params.take,
+      }),
+      db.application.groupBy({
+        by: ["status"],
+        where,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const stats = Object.fromEntries(
+      APPLICATION_STATUSES.map((s) => [s, groups.find((g) => g.status === s)?._count._all ?? 0]),
+    ) as Record<(typeof APPLICATION_STATUSES)[number], number>;
+
+    // Every match is in exactly one status group.
+    const total = groups.reduce((sum, g) => sum + g._count._all, 0);
 
     const users = await linkUserPhotos(applications.map((a) => a.user));
 
-    res.json(applications.map((a, i) => ({ ...a, user: users[i] })));
+    res.json(
+      paged(
+        applications.map((a, i) => ({ ...a, user: users[i] })),
+        total,
+        params,
+        { stats },
+      ),
+    );
   }),
 );
 
@@ -255,15 +327,29 @@ router.patch(
 
       .parse(req.body);
 
-    res.json(
-      await db.application.update({
-        where: {
-          id: req.params.id,
-        },
+    const previous = await db.application.findUnique({
+      where: { id: String(req.params.id) },
+      select: { status: true },
+    });
 
-        data: d,
-      }),
-    );
+    if (!previous)
+      return res.status(404).json({ message: "Application not found" });
+
+    const application = await db.application.update({
+      where: {
+        id: String(req.params.id),
+      },
+
+      data: d,
+    });
+
+    // Shortlisting, rejection and hiring each email the candidate once.
+    const template = STATUS_TEMPLATES[d.status];
+
+    if (template && previous.status !== d.status)
+      await notifyApplication(template, application.id);
+
+    res.json(application);
   }),
 );
 

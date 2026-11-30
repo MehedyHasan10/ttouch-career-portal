@@ -1,14 +1,20 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { API } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { API, mediaUrl } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
+import {
+  usePagedList,
+  useDebouncedValue,
+  dayStartIso,
+  dayEndIso,
+} from "@/components/admin/usePagedList";
+import Pagination from "@/components/admin/Pagination";
 import AdminGate from "@/components/admin/AdminGate";
 import CvPreviewModal, { type PreviewableResume } from "@/components/CvPreviewModal";
 import ApplicationDetailsModal from "@/components/admin/ApplicationDetailsModal";
+import ImageLightbox from "@/components/admin/ImageLightbox";
 import {
   ArrowDownToLine,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   FileText,
   FilterX,
@@ -41,6 +47,7 @@ type TalentCV = {
     id?: string;
     name?: string;
     email?: string;
+    imageUrl?: string | null;
     phone?: string | null;
     skills?: string | null;
     lastDegree?: string | null;
@@ -52,6 +59,13 @@ type TalentCV = {
 type Department = { id: string; name: string };
 const field =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
+const SORT_OPTIONS = [
+  { value: "syncedAt:desc", label: "Recently updated" },
+  { value: "joinedAt:desc", label: "Newest joined" },
+  { value: "joinedAt:asc", label: "Oldest joined" },
+  { value: "name:asc", label: "Name (A–Z)" },
+  { value: "name:desc", label: "Name (Z–A)" },
+];
 // The department the candidate chose when joining the talent pool.
 function getDepartmentNames(cv: TalentCV, departments: Department[]) {
   const direct = cv.department;
@@ -61,81 +75,42 @@ function getDepartmentNames(cv: TalentCV, departments: Department[]) {
   return found ? [found.name] : ["Unassigned"];
 }
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData([
-    "pool",
-    "departments",
-  ]);
-  const pool = (data.pool || []) as TalentCV[];
+  // Session and the department list; the pool itself is paged on the server.
+  const { data, user, loading, refresh } = useAdminData(["departments"]);
   const departments = (data.departments || []) as Department[];
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [pageSize, setPageSize] = useState(10);
-  const [page, setPage] = useState(1);
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
   const [preview, setPreview] = useState<PreviewableResume | null>(null);
   const [details, setDetails] = useState<TalentCV | null>(null);
+  const [photo, setPhoto] = useState<{ src: string; name: string } | null>(null);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const [sortKey, sortOrder] = sortBy.split(":");
+  const list = usePagedList<TalentCV, { poolTotal: number }>(
+    "/admin/talent-pool",
+    {
+      search: debouncedSearch,
+      departmentId: departmentFilter,
+      from: dayStartIso(dateFrom),
+      to: dayEndIso(dateTo),
+      sort: sortKey,
+      order: sortOrder,
+    },
+  );
   const records = useMemo(
     () =>
-      pool.map((cv) => ({
+      list.items.map((cv) => ({
         ...cv,
         departmentNames: getDepartmentNames(cv, departments),
       })),
-    [pool, departments],
+    [list.items, departments],
   );
   const departmentOptions = useMemo(
-    () =>
-      Array.from(
-        new Set([
-          ...departments.map((d) => d.name),
-          ...records.flatMap((r) => r.departmentNames),
-        ]),
-      )
-        .filter(Boolean)
-        .sort(),
-    [departments, records],
+    () => [...departments].sort((a, b) => a.name.localeCompare(b.name)),
+    [departments],
   );
-  const filtered = useMemo(
-    () =>
-      records.filter((cv) => {
-        const term = [
-          cv.user?.name,
-          cv.user?.email,
-          cv.user?.phone,
-          cv.user?.skills,
-          cv.user?.lastDegree,
-          ...(cv.resumes || []).map((r) => r.originalName),
-          ...cv.departmentNames,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        // Date filters apply to the candidate's most recent CV upload.
-        const latest = (cv.resumes || [])
-          .map((r) => r.createdAt)
-          .concat(cv.createdAt || [])
-          .sort()
-          .pop();
-        const day = latest ? latest.slice(0, 10) : "";
-        return (
-          term.includes(search.trim().toLowerCase()) &&
-          (departmentFilter === "ALL" ||
-            cv.departmentNames.includes(departmentFilter)) &&
-          (!dateFrom || (day && day >= dateFrom)) &&
-          (!dateTo || (day && day <= dateTo))
-        );
-      }),
-    [records, search, departmentFilter, dateFrom, dateTo],
-  );
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const currentPage = Math.min(page, pages);
-  const visible = filtered.slice(
-    (currentPage - 1) * pageSize,
-    currentPage * pageSize,
-  );
-  useEffect(() => {
-    setPage(1);
-  }, [search, departmentFilter, dateFrom, dateTo, pageSize]);
   return (
     <AdminGate loading={loading} user={user}>
       <div className="space-y-6 pb-12">
@@ -155,7 +130,10 @@ export default function Page() {
             </div>
             <button
               type="button"
-              onClick={() => void refresh()}
+              onClick={() => {
+                void refresh().catch(() => undefined);
+                void list.refresh();
+              }}
               className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-semibold hover:bg-white/20"
             >
               <RefreshCw size={16} /> Refresh data
@@ -167,7 +145,7 @@ export default function Page() {
             <div>
               <p className="text-sm text-slate-500">Candidates in pool</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {pool.length}
+                {list.response?.poolTotal ?? 0}
               </p>
             </div>
             <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700">
@@ -178,7 +156,7 @@ export default function Page() {
             <div>
               <p className="text-sm text-slate-500">Matching results</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {filtered.length}
+                {list.total}
               </p>
             </div>
             <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
@@ -211,7 +189,7 @@ export default function Page() {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-4 border-b border-slate-100 bg-slate-50/60 px-6 py-5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 border-b border-slate-100 bg-slate-50/60 px-6 py-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
                 Search candidates
@@ -239,22 +217,39 @@ export default function Page() {
                 onChange={(e) => setDepartmentFilter(e.target.value)}
               >
                 <option value="ALL">All departments</option>
-                {departmentOptions.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {departmentOptions.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
                   </option>
                 ))}
+                <option value="UNASSIGNED">Unassigned</option>
               </select>
             </label>
             <label className="block">
-                <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">From date</span>
-                <input type="date" aria-label="From date" value={dateFrom} max={dateTo || undefined}
+                <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Joined from</span>
+                <input type="date" aria-label="Joined from date" value={dateFrom} max={dateTo || undefined}
                   onChange={(e) => setDateFrom(e.target.value)} className={field} />
             </label>
             <label className="block">
-                <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">To date</span>
-                <input type="date" aria-label="To date" value={dateTo} min={dateFrom || undefined}
+                <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Joined to</span>
+                <input type="date" aria-label="Joined to date" value={dateTo} min={dateFrom || undefined}
                   onChange={(e) => setDateTo(e.target.value)} className={field} />
+            </label>
+            <label className="block">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                Sort by
+              </span>
+              <select
+                className={field}
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           <div className="overflow-x-auto">
@@ -273,23 +268,54 @@ export default function Page() {
                   <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visible.map((cv) => (
+              <tbody
+                className={`divide-y divide-slate-100 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+              >
+                {records.map((cv) => (
                   <tr key={cv.id} className="hover:bg-slate-50/70">
                     <td className="px-6 py-4">
-                      <p className="font-semibold text-slate-900">
-                        {cv.user?.name || "Candidate"}
-                      </p>
-                      <p className="mt-1 break-all text-xs text-slate-500">
-                        {cv.user?.email || "—"}
-                      </p>
-                      {(cv.user?.phone || cv.user?.lastDegree) && (
-                        <p className="mt-1 text-xs text-slate-500">
-                          {[cv.user?.phone, cv.user?.lastDegree, cv.user?.passingYear]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      )}
+                      <div className="flex items-center gap-3">
+                        {cv.user?.imageUrl ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPhoto({
+                                src: mediaUrl(cv.user!.imageUrl!),
+                                name: cv.user?.name || "Candidate",
+                              })
+                            }
+                            title={`View photo of ${cv.user?.name || "candidate"}`}
+                            aria-label={`View photo of ${cv.user?.name || "candidate"}`}
+                            className="h-10 w-10 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent transition hover:ring-indigo-300"
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={mediaUrl(cv.user.imageUrl)}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          </button>
+                        ) : (
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-sm font-bold text-indigo-700">
+                            {(cv.user?.name || "C").charAt(0).toUpperCase()}
+                          </span>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900">
+                            {cv.user?.name || "Candidate"}
+                          </p>
+                          <p className="mt-1 break-all text-xs text-slate-500">
+                            {cv.user?.email || "—"}
+                          </p>
+                          {(cv.user?.phone || cv.user?.lastDegree) && (
+                            <p className="mt-1 text-xs text-slate-500">
+                              {[cv.user?.phone, cv.user?.lastDegree, cv.user?.passingYear]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </p>
+                          )}
+                        </div>
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex flex-wrap gap-1.5">
@@ -339,57 +365,27 @@ export default function Page() {
                 ))}
               </tbody>
             </table>
-            {filtered.length === 0 && (
+            {records.length === 0 && (
               <div className="px-6 py-16 text-center text-sm text-slate-500">
-                No candidates match your filters.
+                {list.error ? (
+                  <span className="text-rose-600">{list.error}</span>
+                ) : list.loading ? (
+                  "Loading candidates..."
+                ) : (
+                  "No candidates match your filters."
+                )}
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-6 py-4 text-sm text-slate-500">
-            <span>
-              Showing {filtered.length ? (currentPage - 1) * pageSize + 1 : 0}–
-              {Math.min(currentPage * pageSize, filtered.length)} of{" "}
-              {filtered.length}
-            </span>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2">
-                Rows{" "}
-                <select
-                  aria-label="Rows per page"
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-2"
-                >
-                  {[5, 10, 20, 50].map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                disabled={currentPage === 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                aria-label="Previous page"
-                className="rounded-lg border border-slate-200 p-2 disabled:opacity-40"
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <span>
-                Page {currentPage} of {pages}
-              </span>
-              <button
-                type="button"
-                disabled={currentPage >= pages}
-                onClick={() => setPage((p) => Math.min(pages, p + 1))}
-                aria-label="Next page"
-                className="rounded-lg border border-slate-200 p-2 disabled:opacity-40"
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="candidates"
+          />
         </section>
       </div>
       {details && (
@@ -413,6 +409,9 @@ export default function Page() {
       )}
       {preview && (
         <CvPreviewModal resume={preview} onClose={() => setPreview(null)} />
+      )}
+      {photo && (
+        <ImageLightbox src={photo.src} alt={photo.name} onClose={() => setPhoto(null)} />
       )}
     </AdminGate>
   );

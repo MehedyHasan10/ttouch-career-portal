@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { BriefcaseBusiness, Clock3, Eye, GraduationCap } from "lucide-react";
 import type { PreviewableResume } from "@/components/CvPreviewModal";
+import { statusTone } from "@/lib/statusColors";
 
 export type CandidateApplication = {
   id: string;
@@ -22,12 +23,8 @@ export type CandidateApplication = {
 
 export const IN_PROGRESS_STATUSES = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "INTERVIEW"];
 
-function statusClass(status: string) {
-  if (status === "SHORTLISTED" || status === "HIRED") return "bg-emerald-50 text-emerald-700";
-  if (status === "REJECTED") return "bg-rose-50 text-rose-700";
-  if (status === "INTERVIEW" || status.startsWith("EXAM")) return "bg-amber-50 text-amber-700";
-  return "bg-indigo-50 text-indigo-700";
-}
+// Same colours as the admin pages.
+const statusClass = (status: string) => `ring-1 ring-inset ${statusTone(status).badge}`;
 
 export default function ApplicationList({
   applications,

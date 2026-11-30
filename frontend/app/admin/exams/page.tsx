@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { post } from "@/lib/api";
+import { post, request } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
-import { useAction } from "@/components/admin/useAction";
 import AdminGate from "@/components/admin/AdminGate";
 import ExamRichTextEditor from "@/components/admin/ExamRichTextEditor";
+import Pagination from "@/components/admin/Pagination";
+import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList";
+import InviteCandidatesModal, { type InviteExam } from "@/components/admin/InviteCandidatesModal";
+import InvitationHistoryModal from "@/components/admin/InvitationHistoryModal";
+import ExamPreviewModal from "@/components/admin/ExamPreviewModal";
 import {
   BookOpen,
+  CalendarClock,
   CheckCircle2,
   Clock3,
+  Eye,
   FileQuestion,
+  History,
   Plus,
   RefreshCw,
   Search,
   Send,
   Trash2,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 type Question = {
@@ -34,14 +39,22 @@ type Exam = {
   id: string;
   title: string;
   durationMinutes: number;
-  passMark?: number;
-  published?: boolean;
-  questions?: unknown[];
+  passMark: number;
+  published: boolean;
+  examDate: string | null;
+  totalMarks: number;
+  _count: { questions: number };
+  invitations: { PENDING: number; SENT: number; FAILED: number };
 };
-type Application = {
-  id: string;
-  user?: { name?: string; email?: string };
-  job?: { title?: string };
+type ExamStats = { stats: { total: number; published: number } };
+type ExamPayload = {
+  title: string;
+  durationMinutes: number;
+  passMark: number;
+  published: boolean;
+  examDate: string | null;
+  instructions: string;
+  questions: Omit<Question, "id">[];
 };
 
 let nextQuestionId = 0;
@@ -67,29 +80,55 @@ const primary =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40";
+const iconButton =
+  "inline-flex h-10 w-10 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600";
+
+const SORTS = [
+  { value: "createdAt:desc", label: "Newest first" },
+  { value: "createdAt:asc", label: "Oldest first" },
+  { value: "title:asc", label: "Title A–Z" },
+  { value: "examDate:asc", label: "Exam date" },
+];
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData([
-    "exams",
-    "applications",
-  ]);
-  const action = useAction(refresh);
-  const exams = (data.exams || []) as Exam[];
-  const applications = (data.applications || []) as Application[];
+  const { user, loading } = useAdminData([]);
   const [title, setTitle] = useState("");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [passMark, setPassMark] = useState(50);
   const [published, setPublished] = useState(true);
+  const [examDate, setExamDate] = useState("");
+  const [instructions, setInstructions] = useState("");
   const [questions, setQuestions] = useState<Question[]>(() => [newQuestion()]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [selectedApplications, setSelectedApplications] = useState<
-    Record<string, string>
-  >({});
-  const [saving, setSaving] = useState(false);
-  const [invitingId, setInvitingId] = useState<string | null>(null);
+  const [sort, setSort] = useState(SORTS[0].value);
+  const [applicationCount, setApplicationCount] = useState<number | null>(null);
+  // The exam being submitted (a snapshot of the form) or an existing one.
+  const [inviting, setInviting] = useState<{ exam: InviteExam; payload?: ExamPayload } | null>(null);
+  const [history, setHistory] = useState<{ id: string; title: string } | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const [sortKey, order] = sort.split(":");
+  const exams = usePagedList<Exam, ExamStats>("/admin/exams", {
+    search: debouncedSearch,
+    status,
+    sort: sortKey,
+    order,
+  });
+
+  const loadApplicationCount = () =>
+    request<{ applications: { total: number } }>("/admin/stats")
+      .then((s) => setApplicationCount(s.applications.total))
+      .catch(() => setApplicationCount(null));
+
+  useEffect(() => {
+    if (user) void loadApplicationCount();
+  }, [user]);
+
+  const refresh = async () => {
+    await Promise.all([exams.refresh(), loadApplicationCount()]);
+  };
 
   const updateQuestion = (id: string, changes: Partial<Question>) =>
     setQuestions((previous) =>
@@ -99,36 +138,30 @@ export default function Page() {
     (sum, q) => sum + Number(q.marks || 0),
     0,
   );
-  const filtered = useMemo(
-    () =>
-      exams.filter(
-        (exam) =>
-          exam.title.toLowerCase().includes(search.trim().toLowerCase()) &&
-          (status === "ALL" ||
-            (status === "PUBLISHED"
-              ? exam.published !== false
-              : exam.published === false)),
-      ),
-    [exams, search, status],
-  );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const paginated = filtered.slice(
-    (safePage - 1) * pageSize,
-    safePage * pageSize,
-  );
-  useEffect(() => {
-    setPage(1);
-  }, [search, status, pageSize]);
 
-  const createExam = async () => {
-    if (!title.trim()) return toast.error("Enter an exam title");
-    if (!Number.isFinite(durationMinutes) || durationMinutes < 1)
-      return toast.error("Duration must be at least 1 minute");
+  const resetForm = () => {
+    setTitle("");
+    setDurationMinutes(30);
+    setPassMark(50);
+    setPublished(true);
+    setExamDate("");
+    setInstructions("");
+    setQuestions([newQuestion()]);
+  };
+
+  // Validates the form and opens candidate selection; nothing is saved yet.
+  const submit = () => {
+    if (title.trim().length < 3) return toast.error("Enter an exam title (at least 3 characters)");
+    if (!Number.isFinite(durationMinutes) || durationMinutes < 1 || durationMinutes > 240)
+      return toast.error("Duration must be between 1 and 240 minutes");
     if (!Number.isFinite(passMark) || passMark < 0 || passMark > totalMarks)
       return toast.error(
         "Pass mark must be between 0 and total question marks",
       );
+    if (examDate && Number.isNaN(new Date(examDate).getTime()))
+      return toast.error("Enter a valid exam date");
+    if (instructions.length > 5000)
+      return toast.error("Instructions must be at most 5000 characters");
     if (!questions.length) return toast.error("Add at least one question");
     for (let i = 0; i < questions.length; i++) {
       const q = questions[i];
@@ -141,48 +174,30 @@ export default function Page() {
       if (q.type === "DESCRIPTIVE" && !plainText(q.rubric))
         return toast.error(`Question ${i + 1} needs an evaluation rubric`);
     }
-    setSaving(true);
-    try {
-      await post("/admin/exams", {
-        title: title.trim(),
-        durationMinutes,
-        passMark,
-        published,
-        questions: questions.map(({ id, ...question }) => question),
-      });
-      toast.success("Exam created");
-      setTitle("");
-      setDurationMinutes(30);
-      setPassMark(50);
-      setPublished(true);
-      setQuestions([newQuestion()]);
-      await refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to create exam",
-      );
-    } finally {
-      setSaving(false);
-    }
+    const payload: ExamPayload = {
+      title: title.trim(),
+      durationMinutes,
+      passMark,
+      published,
+      examDate: examDate ? new Date(examDate).toISOString() : null,
+      instructions: instructions.trim(),
+      questions: questions.map(({ id, ...question }) => question),
+    };
+    setInviting({
+      exam: { title: payload.title, durationMinutes, examDate: payload.examDate, published },
+      payload,
+    });
   };
 
-  const sendInvitation = async (examId: string) => {
-    const applicationId = selectedApplications[examId];
-    if (!applicationId) return toast.error("Choose a candidate application");
-    setInvitingId(examId);
-    try {
-      await post(`/admin/exams/${examId}/invite`, { applicationId });
-      toast.success("Exam invitation sent");
-      setSelectedApplications((previous) => ({ ...previous, [examId]: "" }));
-      await refresh();
-    } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Unable to send invitation",
-      );
-    } finally {
-      setInvitingId(null);
-    }
+  // Saves the submitted exam; called by the modal before sending (or alone).
+  const saveSubmitted = async () => {
+    const exam = await post<{ id: string }>("/admin/exams", inviting!.payload);
+    resetForm();
+    void refresh();
+    return exam.id;
   };
+
+  const stats = exams.response?.stats;
 
   return (
     <AdminGate loading={loading} user={user}>
@@ -206,24 +221,16 @@ export default function Page() {
               onClick={() => void refresh()}
               className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/20"
             >
-              <RefreshCw size={16} /> Refresh data
+              <RefreshCw size={16} className={exams.loading ? "animate-spin" : ""} /> Refresh data
             </button>
           </div>
         </section>
 
         <div className="grid gap-4 sm:grid-cols-3">
           {[
-            { label: "Total exams", value: exams.length, Icon: BookOpen },
-            {
-              label: "Published exams",
-              value: exams.filter((e) => e.published !== false).length,
-              Icon: CheckCircle2,
-            },
-            {
-              label: "Candidate applications",
-              value: applications.length,
-              Icon: FileQuestion,
-            },
+            { label: "Total exams", value: stats?.total, Icon: BookOpen },
+            { label: "Published exams", value: stats?.published, Icon: CheckCircle2 },
+            { label: "Candidate applications", value: applicationCount, Icon: FileQuestion },
           ].map(({ label, value, Icon }) => (
             <div
               key={label}
@@ -232,7 +239,7 @@ export default function Page() {
               <div>
                 <p className="text-sm text-slate-500">{label}</p>
                 <p className="mt-2 text-3xl font-bold text-slate-900">
-                  {value}
+                  {value ?? "—"}
                 </p>
               </div>
               <span className="rounded-xl bg-indigo-50 p-3 text-indigo-600">
@@ -248,7 +255,7 @@ export default function Page() {
               Create online exam
             </h2>
             <p className="mt-1 text-sm text-slate-500">
-              Create MCQ and descriptive questions with formatted content.
+              Create MCQ and descriptive questions, then choose which candidates to invite.
             </p>
           </div>
           <div className="space-y-6 p-6 sm:p-7">
@@ -258,6 +265,7 @@ export default function Page() {
                 <input
                   className={field}
                   value={title}
+                  maxLength={200}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Frontend Developer Assessment"
                 />
@@ -267,6 +275,7 @@ export default function Page() {
                 <input
                   type="number"
                   min={1}
+                  max={240}
                   className={field}
                   value={durationMinutes}
                   onChange={(e) => setDurationMinutes(Number(e.target.value))}
@@ -280,6 +289,26 @@ export default function Page() {
                   className={field}
                   value={passMark}
                   onChange={(e) => setPassMark(Number(e.target.value))}
+                />
+              </label>
+              <label className="md:col-span-2 xl:col-span-1">
+                <span className={caption}>Exam date (optional)</span>
+                <input
+                  type="datetime-local"
+                  className={field}
+                  value={examDate}
+                  onChange={(e) => setExamDate(e.target.value)}
+                />
+              </label>
+              <label className="md:col-span-2 xl:col-span-3">
+                <span className={caption}>Instructions for candidates (optional)</span>
+                <textarea
+                  rows={2}
+                  maxLength={5000}
+                  className={`${field} resize-y`}
+                  value={instructions}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  placeholder="Shown in the invitation email, e.g. use a laptop, allowed materials..."
                 />
               </label>
             </div>
@@ -445,13 +474,8 @@ export default function Page() {
               >
                 <Plus size={16} /> Add question
               </button>
-              <button
-                type="button"
-                className={primary}
-                disabled={saving}
-                onClick={() => void createExam()}
-              >
-                <BookOpen size={17} /> {saving ? "Creating..." : "Create exam"}
+              <button type="button" className={primary} onClick={submit}>
+                <Send size={17} /> Submit
               </button>
             </div>
           </div>
@@ -464,14 +488,14 @@ export default function Page() {
                 Exam directory & invitations
               </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Search exams and invite candidates to assessments.
+                Search exams, invite candidates and follow invitation delivery.
               </p>
             </div>
             <span className="rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
-              {filtered.length} exams
+              {exams.total} exams
             </span>
           </div>
-          <div className="grid gap-3 border-b border-slate-100 px-6 py-4 md:grid-cols-[1fr_190px]">
+          <div className="grid gap-3 border-b border-slate-100 px-6 py-4 md:grid-cols-[1fr_190px_190px]">
             <div className="relative">
               <Search
                 size={17}
@@ -485,6 +509,7 @@ export default function Page() {
               />
             </div>
             <select
+              aria-label="Filter by status"
               className={field}
               value={status}
               onChange={(e) => setStatus(e.target.value)}
@@ -493,135 +518,150 @@ export default function Page() {
               <option value="PUBLISHED">Published</option>
               <option value="DRAFT">Draft</option>
             </select>
+            <select
+              aria-label="Sort exams"
+              className={field}
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>{s.label}</option>
+              ))}
+            </select>
           </div>
+          {exams.error && (
+            <p className="mx-6 mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{exams.error}</p>
+          )}
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className={`w-full min-w-[900px] text-left text-sm ${exams.loading ? "opacity-60" : ""}`}>
               <thead className="bg-slate-50 text-xs font-bold uppercase tracking-wide text-slate-500">
                 <tr>
                   <th className="px-6 py-4">Exam</th>
-                  <th className="px-5 py-4 text-center">Duration</th>
+                  <th className="px-5 py-4">Schedule</th>
                   <th className="px-5 py-4 text-center">Status</th>
-                  <th className="px-5 py-4">Candidate application</th>
-                  <th className="px-6 py-4 text-right">Action</th>
+                  <th className="px-5 py-4">Invitations</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {paginated.map((exam) => (
+                {exams.items.map((exam) => (
                   <tr key={exam.id} className="hover:bg-slate-50/70">
                     <td className="px-6 py-4">
                       <p className="font-bold text-slate-900">{exam.title}</p>
                       <p className="mt-1 text-xs text-slate-500">
-                        Pass mark: {exam.passMark ?? "—"}
+                        {exam._count.questions} questions · {exam.totalMarks} marks · pass mark {exam.passMark}
                       </p>
                     </td>
-                    <td className="px-5 py-4 text-center text-slate-600">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock3 size={14} />
-                        {exam.durationMinutes} min
+                    <td className="px-5 py-4 text-xs text-slate-600">
+                      <span className="flex items-center gap-1 whitespace-nowrap">
+                        <Clock3 size={14} /> {exam.durationMinutes} min
+                      </span>
+                      <span className="mt-1 flex items-center gap-1 whitespace-nowrap">
+                        <CalendarClock size={14} />
+                        {exam.examDate ? new Date(exam.examDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "No fixed date"}
                       </span>
                     </td>
                     <td className="px-5 py-4 text-center">
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-bold ${exam.published === false ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700"}`}
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${exam.published ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}
                       >
-                        {exam.published === false ? "Draft" : "Published"}
+                        {exam.published ? "Published" : "Draft"}
                       </span>
                     </td>
                     <td className="px-5 py-4">
-                      <select
-                        aria-label={`Candidate for ${exam.title}`}
-                        value={selectedApplications[exam.id] || ""}
-                        onChange={(e) =>
-                          setSelectedApplications((previous) => ({
-                            ...previous,
-                            [exam.id]: e.target.value,
-                          }))
-                        }
-                        className={`${field} max-w-[330px]`}
-                      >
-                        <option value="">Choose candidate application</option>
-                        {applications.map((app) => (
-                          <option key={app.id} value={app.id}>
-                            {app.user?.name || app.user?.email || "Candidate"} —{" "}
-                            {app.job?.title || "Job"}
-                          </option>
-                        ))}
-                      </select>
+                      <div className="flex flex-wrap gap-1.5 text-xs font-semibold">
+                        <span className="whitespace-nowrap rounded-lg bg-emerald-50 px-2 py-1 text-emerald-700">{exam.invitations.SENT} sent</span>
+                        {exam.invitations.PENDING > 0 && (
+                          <span className="whitespace-nowrap rounded-lg bg-amber-50 px-2 py-1 text-amber-700">{exam.invitations.PENDING} sending</span>
+                        )}
+                        {exam.invitations.FAILED > 0 && (
+                          <span className="whitespace-nowrap rounded-lg bg-rose-50 px-2 py-1 text-rose-700">{exam.invitations.FAILED} failed</span>
+                        )}
+                      </div>
                     </td>
-                    <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
-                        disabled={
-                          invitingId === exam.id ||
-                          !selectedApplications[exam.id]
-                        }
-                        onClick={() => void sendInvitation(exam.id)}
-                        className={primary}
-                      >
-                        <Send size={15} />{" "}
-                        {invitingId === exam.id ? "Sending..." : "Invite"}
-                      </button>
+                    <td className="px-6 py-4">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewId(exam.id)}
+                          title="Preview questions"
+                          aria-label={`Preview questions of ${exam.title}`}
+                          className={`${iconButton} bg-slate-100 text-slate-700 hover:bg-slate-200`}
+                        >
+                          <Eye size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setHistory({ id: exam.id, title: exam.title })}
+                          title="Invitation history"
+                          aria-label={`Invitation history of ${exam.title}`}
+                          className={`${iconButton} bg-amber-50 text-amber-700 hover:bg-amber-100`}
+                        >
+                          <History size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          title="Invite candidates"
+                          aria-label={`Invite candidates to ${exam.title}`}
+                          onClick={() =>
+                            setInviting({
+                              exam: {
+                                id: exam.id,
+                                title: exam.title,
+                                durationMinutes: exam.durationMinutes,
+                                examDate: exam.examDate,
+                                published: exam.published,
+                              },
+                            })
+                          }
+                          className={`${iconButton} bg-indigo-50 text-indigo-700 hover:bg-indigo-100`}
+                        >
+                          <Send size={17} />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!filtered.length && (
+            {!exams.loading && !exams.items.length && (
               <div className="px-6 py-12 text-center text-sm text-slate-500">
                 No exams match your filters.
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
-            <p className="text-xs text-slate-500">
-              Showing {filtered.length ? (safePage - 1) * pageSize + 1 : 0}–
-              {Math.min(safePage * pageSize, filtered.length)} of{" "}
-              {filtered.length}
-            </p>
-            <div className="flex items-center gap-2">
-              <label
-                className="text-xs text-slate-500"
-                htmlFor="exam-page-size"
-              >
-                Rows
-              </label>
-              <select
-                id="exam-page-size"
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="rounded-lg border border-slate-200 bg-white px-2 py-2 text-sm"
-              >
-                {[5, 10, 20, 50].map((size) => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={safePage === 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className={secondary}
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="px-2 text-xs text-slate-600">
-                Page {safePage} of {totalPages}
-              </span>
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={safePage === totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className={secondary}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={exams.page}
+            pageSize={exams.pageSize}
+            total={exams.total}
+            onPageChange={exams.setPage}
+            onPageSizeChange={exams.setPageSize}
+            loading={exams.loading}
+            label="exams"
+          />
         </section>
       </div>
+
+      {inviting && (
+        <InviteCandidatesModal
+          exam={inviting.exam}
+          saveExam={inviting.payload ? saveSubmitted : undefined}
+          onClose={() => setInviting(null)}
+          onDone={() => void refresh()}
+        />
+      )}
+
+      {previewId && (
+        <ExamPreviewModal examId={previewId} onClose={() => setPreviewId(null)} />
+      )}
+
+      {history && (
+        <InvitationHistoryModal
+          exam={history}
+          onClose={() => setHistory(null)}
+          onChanged={() => void exams.refresh()}
+        />
+      )}
     </AdminGate>
   );
 }

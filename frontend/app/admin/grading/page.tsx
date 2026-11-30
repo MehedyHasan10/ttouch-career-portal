@@ -6,7 +6,8 @@ import { API, post, patch } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
 import { useAction } from "@/components/admin/useAction";
 import AdminGate from "@/components/admin/AdminGate";
-import ApplicationsTable from "@/components/admin/ApplicationsTable";
+import Pagination from "@/components/admin/Pagination";
+import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList";
 import {
   Panel,
   Empty,
@@ -20,7 +21,12 @@ import {
 } from "@/components/admin/ui";
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData(["attempts"]);
+  const { user, loading } = useAdminData([]);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const list = usePagedList<any>("/admin/attempts", { search: debouncedSearch, status });
+  const refresh = list.refresh;
   const action = useAction(refresh);
 
   return (
@@ -41,8 +47,30 @@ export default function Page() {
             ↻ Refresh
           </button>
         </div>
-        {(data.attempts || []).length ? (
-          (data.attempts || []).map((attempt) => (
+        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px]">
+          <input
+            aria-label="Search attempts"
+            className={input}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search candidate name, email or exam title..."
+          />
+          <select
+            aria-label="Filter by review status"
+            className={input}
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="ALL">All submitted exams</option>
+            <option value="SUBMITTED">Awaiting review</option>
+            <option value="REVIEWED">Reviewed</option>
+          </select>
+        </div>
+        {list.error && (
+          <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{list.error}</p>
+        )}
+        {list.items.length ? (
+          list.items.map((attempt) => (
             <Panel
               key={attempt.id}
               title={`${attempt.user?.name || "Candidate"} — ${attempt.exam?.title || "Exam"}`}
@@ -112,9 +140,20 @@ export default function Page() {
           ))
         ) : (
           <Panel title="Exam Grading">
-            <Empty>No exam attempts to review.</Empty>
+            <Empty>{list.loading ? "Loading exam attempts…" : "No exam attempts match these filters."}</Empty>
           </Panel>
         )}
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="exam attempts"
+          />
+        </div>
       </div>
     </AdminGate>
   );

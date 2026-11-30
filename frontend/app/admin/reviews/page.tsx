@@ -1,20 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { request, patch } from "@/lib/api";
 import toast from "react-hot-toast";
+import Pagination from "@/components/admin/Pagination";
+import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList";
 export default function Reviews() {
-  const [attempts, setAttempts] = useState<any[]>([]);
   const [busy, setBusy] = useState("");
-  async function load() {
-    try {
-      setAttempts(await request("/admin/attempts"));
-    } catch (e: any) {
-      toast.error(e.message);
-    }
-  }
-  useEffect(() => {
-    load();
-  }, []);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("ALL");
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const list = usePagedList<any>("/admin/attempts", { search: debouncedSearch, status });
+  const attempts = list.items;
+  const load = list.refresh;
   async function evaluate(id: string) {
     setBusy(id);
     try {
@@ -64,6 +61,31 @@ export default function Reviews() {
       <p className="text-slate-600">
         AI grades are advisory. Review every answer before finalizing.
       </p>
+      <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px]">
+        <input
+          aria-label="Search attempts"
+          className="h-11 rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search candidate name, email or exam title..."
+        />
+        <select
+          aria-label="Filter by review status"
+          className="h-11 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="ALL">All submitted exams</option>
+          <option value="SUBMITTED">Awaiting review</option>
+          <option value="REVIEWED">Reviewed</option>
+        </select>
+      </div>
+      {list.error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{list.error}</p>}
+      {!list.loading && !attempts.length && (
+        <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+          No exam attempts match these filters.
+        </p>
+      )}
       {attempts.map((a) => (
         <section className="card space-y-4" key={a.id}>
           <div className="flex flex-wrap justify-between gap-3">
@@ -118,6 +140,17 @@ export default function Reviews() {
           ))}
         </section>
       ))}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+        <Pagination
+          page={list.page}
+          pageSize={list.pageSize}
+          total={list.total}
+          onPageChange={list.setPage}
+          onPageSizeChange={list.setPageSize}
+          loading={list.loading}
+          label="exam attempts"
+        />
+      </div>
     </main>
   );
 }

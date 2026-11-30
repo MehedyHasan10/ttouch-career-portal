@@ -35,6 +35,20 @@ enum QuestionType {
   DESCRIPTIVE
 }
 
+enum EmailStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+enum InvitationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
 enum ExamStatus {
   INVITED
   STARTED
@@ -43,30 +57,33 @@ enum ExamStatus {
 }
 
 model User {
-  id             String            @id @default(cuid())
-  name           String
-  email          String            @unique
-  passwordHash   String
-  imageUrl       String?
-  phone          String?
-  headline       String?
-  skills         String?           @db.Text
-  education      String?           @db.Text
-  experience     String?           @db.Text
-  lastDegree     String?
-  passingYear    Int?
-  role           Role              @default(CANDIDATE)
-  resetTokenHash String?
-  resetExpiresAt DateTime?
+  id              String            @id @default(cuid())
+  name            String
+  email           String            @unique
+  passwordHash    String
+  imageUrl        String?
+  phone           String?
+  headline        String?
+  skills          String?           @db.Text
+  education       String?           @db.Text
+  experience      String?           @db.Text
+  lastDegree      String?
+  passingYear     Int?
+  role            Role              @default(CANDIDATE)
+  resetTokenHash  String?
+  resetExpiresAt  DateTime?
   // Set while the account is suspended; suspended users cannot sign in.
-  bannedAt       DateTime?
-  banReason      String?
-  createdAt      DateTime          @default(now())
-  applications   Application[]
-  resumes        Resume[]
-  attempts       ExamAttempt[]
-  talentPool     TalentPoolMember?
-  sessions       Session[]
+  bannedAt        DateTime?
+  banReason       String?
+  createdAt       DateTime          @default(now())
+  applications    Application[]
+  resumes         Resume[]
+  attempts        ExamAttempt[]
+  talentPool      TalentPoolMember?
+  sessions        Session[]
+  examInvitations ExamInvitation[]
+  emailJobs       EmailJob[]
+  auditLogs       AuditLog[]
 }
 
 model Department {
@@ -132,23 +149,24 @@ model Resume {
 }
 
 model Application {
-  id          String            @id @default(cuid())
-  userId      String
-  user        User              @relation(fields: [userId], references: [id])
-  jobId       String
-  job         Job               @relation(fields: [jobId], references: [id])
-  resumeId    String
-  resume      Resume            @relation(fields: [resumeId], references: [id])
-  coverLetter String?           @db.Text
-  skills      String[]          @default([])
-  lastDegree  String?
-  passingYear Int?
+  id              String            @id @default(cuid())
+  userId          String
+  user            User              @relation(fields: [userId], references: [id])
+  jobId           String
+  job             Job               @relation(fields: [jobId], references: [id])
+  resumeId        String
+  resume          Resume            @relation(fields: [resumeId], references: [id])
+  coverLetter     String?           @db.Text
+  skills          String[]          @default([])
+  lastDegree      String?
+  passingYear     Int?
   // Label of the chosen shift, e.g. "Morning (6AM-12PM)"
-  shift       String?
-  status      ApplicationStatus @default(APPLIED)
-  createdAt   DateTime          @default(now())
-  attempts    ExamAttempt[]
-  interviews  Interview[]
+  shift           String?
+  status          ApplicationStatus @default(APPLIED)
+  createdAt       DateTime          @default(now())
+  attempts        ExamAttempt[]
+  interviews      Interview[]
+  examInvitations ExamInvitation[]
 
   @@unique([userId, jobId])
   @@index([jobId])
@@ -157,14 +175,18 @@ model Application {
 }
 
 model Exam {
-  id              String        @id @default(cuid())
+  id              String           @id @default(cuid())
   title           String
   durationMinutes Int
-  passMark        Int           @default(0)
-  published       Boolean       @default(false)
+  passMark        Int              @default(0)
+  published       Boolean          @default(false)
+  // Shown in the invitation email; the access link stays valid for 7 days after it.
+  examDate        DateTime?
+  instructions    String?          @db.Text
   questions       Question[]
   attempts        ExamAttempt[]
-  createdAt       DateTime      @default(now())
+  invitations     ExamInvitation[]
+  createdAt       DateTime         @default(now())
 }
 
 model Question {
@@ -184,24 +206,25 @@ model Question {
 }
 
 model ExamAttempt {
-  id            String       @id @default(cuid())
+  id            String          @id @default(cuid())
   examId        String
-  exam          Exam         @relation(fields: [examId], references: [id])
+  exam          Exam            @relation(fields: [examId], references: [id])
   userId        String
-  user          User         @relation(fields: [userId], references: [id])
+  user          User            @relation(fields: [userId], references: [id])
   applicationId String?
-  application   Application? @relation(fields: [applicationId], references: [id])
-  tokenHash     String       @unique
+  application   Application?    @relation(fields: [applicationId], references: [id])
+  tokenHash     String          @unique
   expiresAt     DateTime
   startedAt     DateTime?
   submittedAt   DateTime?
-  status        ExamStatus   @default(INVITED)
+  status        ExamStatus      @default(INVITED)
   score         Float?
-  reviewerNotes String?      @db.Text
+  reviewerNotes String?         @db.Text
   activityLog   Json?
   lastSavedAt   DateTime?
   answers       Answer[]
-  createdAt     DateTime     @default(now())
+  invitation    ExamInvitation?
+  createdAt     DateTime        @default(now())
 
   @@index([examId])
   @@index([userId])
@@ -231,8 +254,15 @@ model Interview {
   meetingUrl    String?
   notes         String?     @db.Text
   decision      String?
+  // Minutes reserved for this candidate (their slot); null when not set.
+  slotMinutes   Int?
+  // Invitation email, for its delivery status.
+  emailJobId    String?
+  scheduledById String?
+  createdAt     DateTime    @default(now())
 
   @@index([applicationId])
+  @@index([scheduledAt])
 }
 
 // One row per candidate who opted in to be considered for future openings
@@ -276,4 +306,111 @@ model Session {
   revokedReason String?
 
   @@index([userId, revokedAt])
+}
+
+// Single row (id "default") with the SMTP configuration edited in
+// Settings -> Email. The password is encrypted (core/secrets.ts) and never
+// returned by the API. When no host is set, SMTP_* environment variables apply.
+model EmailSettings {
+  id                   String   @id @default("default")
+  notificationsEnabled Boolean  @default(true)
+  host                 String?
+  port                 Int?
+  username             String?
+  passwordEncrypted    String?  @db.Text
+  // NONE | TLS (STARTTLS) | SSL
+  encryption           String   @default("TLS")
+  fromName             String?
+  fromEmail            String?
+  replyTo              String?
+  companyName          String?
+  updatedById          String?
+  updatedAt            DateTime @updatedAt
+}
+
+// Admin-edited version of a built-in template (core/email/templates.ts holds
+// the defaults). Keyed by template key, e.g. EXAM_INVITATION.
+model EmailTemplate {
+  key         String   @id
+  subject     String
+  body        String   @db.Text
+  enabled     Boolean  @default(true)
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+// Outgoing email queue, processed in the background with retries. Rows are
+// kept as the email activity log.
+model EmailJob {
+  id               String          @id @default(cuid())
+  to               String
+  subject          String
+  text             String          @db.Text
+  html             String?         @db.Text
+  templateKey      String?
+  // notification | invitation | account | test
+  category         String
+  status           EmailStatus     @default(QUEUED)
+  attempts         Int             @default(0)
+  maxAttempts      Int             @default(3)
+  nextAttemptAt    DateTime        @default(now())
+  lockedAt         DateTime?
+  lastError        String?         @db.Text
+  // smtp, or console when no SMTP server is configured (development)
+  transport        String?
+  sentAt           DateTime?
+  userId           String?
+  user             User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  examInvitationId String?
+  examInvitation   ExamInvitation? @relation(fields: [examInvitationId], references: [id], onDelete: SetNull)
+  createdAt        DateTime        @default(now())
+  updatedAt        DateTime        @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@index([createdAt])
+  @@index([examInvitationId])
+}
+
+// One invitation per exam and application; resending reuses the row.
+model ExamInvitation {
+  id            String           @id @default(cuid())
+  examId        String
+  exam          Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  applicationId String
+  application   Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptId     String?          @unique
+  attempt       ExamAttempt?     @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  status        InvitationStatus @default(PENDING)
+  // Groups the invitations of one send, so the sender can follow its progress.
+  batchId       String
+  // Latest email for this invitation; its outcome is mirrored in status.
+  lastJobId     String?
+  sendCount     Int              @default(1)
+  lastError     String?          @db.Text
+  sentAt        DateTime?
+  invitedById   String?
+  emailJobs     EmailJob[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([examId, applicationId])
+  @@index([batchId])
+  @@index([examId, status])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String?
+  entityId  String?
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
 }

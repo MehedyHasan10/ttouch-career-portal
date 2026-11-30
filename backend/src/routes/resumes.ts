@@ -10,7 +10,6 @@ import {
   staff,
   wrap,
   publicUser,
-  mail,
   extractCV,
   evaluateAnswer,
   z,

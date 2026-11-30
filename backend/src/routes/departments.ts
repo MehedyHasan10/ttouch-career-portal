@@ -1,11 +1,50 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
+import { isPaged, pageParams, paged, queryText, sortParams, querySearch } from "../core/pagination.js";
 
 const router = Router();
 
+const DEPARTMENT_SORT_KEYS = ["name", "jobs", "teamMembers"] as const;
+
+// Without page/pageSize: the full list (dropdowns across the app rely on it).
+// With them: one page, plus `totalDepartments` (ignoring the search) for the
+// admin stat cards. Accepts search, sort (name|jobs|teamMembers) and order.
 router.get(
   "/api/departments",
-  wrap(async (_req, res) => {
+  wrap(async (req, res) => {
+    if (isPaged(req)) {
+      const { page, pageSize, skip, take } = pageParams(req);
+      const search = querySearch(req);
+      const { key, order } = sortParams(req, DEPARTMENT_SORT_KEYS, "name", "asc");
+
+      const where: Prisma.DepartmentWhereInput = search
+        ? { name: { contains: search, mode: "insensitive" } }
+        : {};
+      // Names are unique, so they also make count ties a stable order.
+      const orderBy: Prisma.DepartmentOrderByWithRelationInput[] =
+        key === "name"
+          ? [{ name: order }]
+          : [
+              key === "jobs" ? { jobs: { _count: order } } : { teamMembers: { _count: order } },
+              { name: "asc" },
+            ];
+
+      const [items, total, totalDepartments] = await Promise.all([
+        db.department.findMany({
+          where,
+          orderBy,
+          skip,
+          take,
+          include: { _count: { select: { jobs: true, teamMembers: true } } },
+        }),
+        db.department.count({ where }),
+        db.department.count(),
+      ]);
+
+      return res.json(paged(items, total, { page, pageSize }, { totalDepartments }));
+    }
+
     res.json(
       await db.department.findMany({
         orderBy: { name: "asc" },

@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  useEffect,
-  useMemo,
   useState,
   type ChangeEvent,
   type FormEvent,
@@ -12,8 +10,6 @@ import toast from "react-hot-toast";
 import {
   Building2,
   Camera,
-  ChevronLeft,
-  ChevronRight,
   Crop,
   Plus,
   RefreshCw,
@@ -26,6 +22,8 @@ import {
 } from "lucide-react";
 import { API, post, mediaUrl } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
+import { usePagedList, useDebouncedValue } from "@/components/admin/usePagedList";
+import Pagination from "@/components/admin/Pagination";
 import AdminGate from "@/components/admin/AdminGate";
 
 type Member = {
@@ -34,9 +32,15 @@ type Member = {
   designation: string;
   imageUrl?: string | null;
   bio?: string | null;
+  order?: number;
+  departmentId?: string | null;
   department?: { name: string } | null;
 };
-const PAGE_OPTIONS = [5, 10, 20];
+const SORT_OPTIONS = [
+  { value: "order:asc", label: "Display order" },
+  { value: "name:asc", label: "Name (A–Z)" },
+  { value: "name:desc", label: "Name (Z–A)" },
+];
 const field =
   "w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50";
 
@@ -80,8 +84,19 @@ async function teamRequest(
 }
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData(["team"]);
-  const members = (data.team || []) as Member[];
+  // Session only; the directory is paged on the server.
+  const { user, loading } = useAdminData([]);
+  const [search, setSearch] = useState("");
+  const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+  const [sortKey, sortOrder] = sortBy.split(":");
+  const list = usePagedList<Member, { totalMembers: number }>("/team", {
+    search: debouncedSearch,
+    sort: sortKey,
+    order: sortOrder,
+  });
+  const members = list.items;
+  const refresh = list.refresh;
   const [name, setName] = useState("");
   const [designation, setDesignation] = useState("");
   const [bio, setBio] = useState("");
@@ -99,26 +114,6 @@ export default function Page() {
   const [editImage, setEditImage] = useState("");
   const [cropForEdit, setCropForEdit] = useState(false);
   const [cropping, setCropping] = useState(false);
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const filtered = useMemo(
-    () =>
-      members.filter((m) =>
-        `${m.name} ${m.designation} ${m.bio || ""} ${m.department?.name || ""}`
-          .toLowerCase()
-          .includes(search.trim().toLowerCase()),
-      ),
-    [members, search],
-  );
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-  useEffect(() => {
-    setPage(1);
-  }, [search, pageSize]);
-  useEffect(() => {
-    setPage((p) => Math.min(p, pages));
-  }, [pages]);
-  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   function handleFile(event: ChangeEvent<HTMLInputElement>, forEdit = false) {
     setCropForEdit(forEdit);
@@ -270,7 +265,7 @@ export default function Page() {
             <div>
               <p className="text-sm text-slate-500">Total team members</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {members.length}
+                {list.response?.totalMembers ?? 0}
               </p>
             </div>
             <span className="rounded-xl bg-indigo-50 p-3 text-indigo-700">
@@ -281,7 +276,7 @@ export default function Page() {
             <div>
               <p className="text-sm text-slate-500">Matching results</p>
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {filtered.length}
+                {list.total}
               </p>
             </div>
             <span className="rounded-xl bg-emerald-50 p-3 text-emerald-700">
@@ -400,17 +395,33 @@ export default function Page() {
                 Browse your published team members.
               </p>
             </div>
-            <div className="relative w-full sm:w-72">
-              <Search
-                size={17}
-                className="absolute left-3 top-3.5 text-slate-400"
-              />
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search name or designation..."
-                className={`${field} pl-10`}
-              />
+            <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+              <div className="relative w-full sm:w-72">
+                <Search
+                  size={17}
+                  className="absolute left-3 top-3.5 text-slate-400"
+                />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search name or designation..."
+                  aria-label="Search team members"
+                  className={`${field} pl-10`}
+                />
+              </div>
+              <select
+                aria-label="Sort by"
+                title="Sort by"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+                className={`${field} w-full sm:w-48`}
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    Sort: {option.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
           <div className="overflow-x-auto">
@@ -429,8 +440,10 @@ export default function Page() {
                   <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {visible.map((member) => (
+              <tbody
+                className={`divide-y divide-slate-100 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+              >
+                {members.map((member) => (
                   <tr key={member.id} className="hover:bg-slate-50/80">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -487,55 +500,27 @@ export default function Page() {
                 ))}
               </tbody>
             </table>
-            {filtered.length === 0 && (
+            {members.length === 0 && (
               <div className="px-6 py-12 text-center text-sm text-slate-500">
-                No team members found.
+                {list.error ? (
+                  <span className="text-rose-600">{list.error}</span>
+                ) : list.loading ? (
+                  "Loading team members..."
+                ) : (
+                  "No team members found."
+                )}
               </div>
             )}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/50 px-6 py-4 text-sm text-slate-500">
-            <span>
-              Showing {filtered.length ? (page - 1) * pageSize + 1 : 0}–
-              {Math.min(page * pageSize, filtered.length)} of {filtered.length}
-            </span>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-2">
-                Rows{" "}
-                <select
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-2"
-                >
-                  {PAGE_OPTIONS.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={page === 1}
-                onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-slate-200 bg-white p-2 disabled:opacity-40"
-              >
-                <ChevronLeft size={17} />
-              </button>
-              <span>
-                Page {page} of {pages}
-              </span>
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={page === pages}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 bg-white p-2 disabled:opacity-40"
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="team members"
+          />
         </section>
       </div>
 

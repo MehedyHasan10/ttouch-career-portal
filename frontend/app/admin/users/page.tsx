@@ -1,12 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import {
   Ban,
-  ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   LogOut,
@@ -24,6 +22,8 @@ import {
 import { patch, post, request } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import DeviceSummary, { formatDateTime, timeAgo, type DeviceSession } from "@/components/admin/DeviceSummary";
+import Pagination from "@/components/admin/Pagination";
+import { toQuery, useDebouncedValue, usePagedList, type PageResponse } from "@/components/admin/usePagedList";
 
 type Role = "ADMIN" | "HR" | "REVIEWER" | "CANDIDATE";
 
@@ -66,13 +66,34 @@ const TABS: { id: Tab; label: string; icon: typeof UsersRound }[] = [
   { id: "STAFF", label: "Admins & Staff", icon: ShieldCheck },
 ];
 
+type StatusFilter = "ALL" | "ACTIVE" | "SUSPENDED" | "ONLINE";
+
+// Extras of the paginated /admin/users response. `counts` are the tab badges;
+// `stats` cover the whole tab, ignoring search and filters.
+type UsersExtra = {
+  tab: Tab;
+  counts: Record<Tab, number>;
+  stats: { total: number; online: number; suspended: number; admins?: number; applied?: number };
+};
+
+const SORT_OPTIONS = [
+  { value: "createdAt:desc", label: "Newest first" },
+  { value: "createdAt:asc", label: "Oldest first" },
+  { value: "name:asc", label: "Name A–Z" },
+  { value: "name:desc", label: "Name Z–A" },
+  { value: "email:asc", label: "Email A–Z" },
+  { value: "email:desc", label: "Email Z–A" },
+  { value: "lastSeen:desc", label: "Recently active" },
+  { value: "lastSeen:asc", label: "Least recently active" },
+] as const;
+
+type SortOption = (typeof SORT_OPTIONS)[number]["value"];
+
 const field =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
 
 const iconButton =
   "inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-200 hover:text-indigo-700 disabled:opacity-40";
-
-const PAGE_SIZE = 10;
 
 // Rendered into <body> so the overlay covers the whole window, including the
 // admin sidebar and sticky header, and the page behind it can't scroll.
@@ -207,13 +228,11 @@ function StaffFormModal({ user, onClose, onSaved }: { user: User | null; onClose
 
 export default function UsersPage() {
   const { user: me, loading: sessionLoading } = useSession();
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("CANDIDATES");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<"ALL" | StaffForm["role"]>("ALL");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "SUSPENDED" | "ONLINE">("ALL");
-  const [page, setPage] = useState(1);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [sort, setSort] = useState<SortOption>("createdAt:desc");
   const [editing, setEditing] = useState<User | null | "new">(null);
   const [devices, setDevices] = useState<User | null>(null);
   const [banning, setBanning] = useState<User | null>(null);
@@ -222,79 +241,75 @@ export default function UsersPage() {
   const [busy, setBusy] = useState(false);
 
   const isAdmin = me?.role === "ADMIN";
-
-  const load = useCallback(async () => {
-    try {
-      setUsers(await request<User[]>("/admin/users"));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Unable to load users");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (isAdmin) void load();
-  }, [isAdmin, load]);
-
-  // Keep the open devices dialog in sync after a refresh.
-  useEffect(() => {
-    setDevices((current) => (current ? users.find((u) => u.id === current.id) || null : null));
-  }, [users]);
-
   const isStaffTab = tab === "STAFF";
+  const debouncedSearch = useDebouncedValue(search.trim());
+  const [sortKey, order] = sort.split(":");
 
-  const counts = useMemo(
-    () => ({
-      CANDIDATES: users.filter((u) => u.role === "CANDIDATE").length,
-      STAFF: users.filter((u) => u.role !== "CANDIDATE").length,
-    }),
-    [users],
+  const { response, page, pageSize, setPage, setPageSize, loading, error, refresh } = usePagedList<User, UsersExtra>(
+    "/admin/users",
+    {
+      tab,
+      search: debouncedSearch,
+      role: isStaffTab ? roleFilter : undefined,
+      status: statusFilter,
+      sort: sortKey,
+      order,
+    },
+    { enabled: isAdmin },
   );
 
-  // Accounts in the selected tab, before search and filters.
-  const tabUsers = useMemo(
-    () => users.filter((u) => (u.role === "CANDIDATE") !== isStaffTab),
-    [users, isStaffTab],
-  );
-
-  const stats = useMemo(
-    () => [
-      { label: isStaffTab ? "Staff accounts" : "Candidates", value: tabUsers.length },
-      isStaffTab
-        ? { label: "Admins", value: tabUsers.filter((u) => u.role === "ADMIN").length }
-        : { label: "Applied to a job", value: tabUsers.filter((u) => u._count?.applications).length },
-      { label: "Signed in now", value: tabUsers.filter((u) => u.sessions.length).length },
-      { label: "Suspended", value: tabUsers.filter((u) => u.bannedAt).length },
-    ],
-    [tabUsers, isStaffTab],
-  );
-
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return tabUsers.filter((u) => {
-      if (q && ![u.name, u.email, u.phone || ""].some((v) => v.toLowerCase().includes(q))) return false;
-      if (isStaffTab && roleFilter !== "ALL" && u.role !== roleFilter) return false;
-      if (statusFilter === "SUSPENDED" && !u.bannedAt) return false;
-      if (statusFilter === "ACTIVE" && u.bannedAt) return false;
-      if (statusFilter === "ONLINE" && !u.sessions.length) return false;
-      return true;
-    });
-  }, [tabUsers, isStaffTab, search, roleFilter, statusFilter]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  useEffect(() => setPage(1), [tab, search, roleFilter, statusFilter]);
   useEffect(() => {
-    if (page > pages) setPage(pages);
-  }, [page, pages]);
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    if (error) toast.error(error);
+  }, [error]);
+
+  // The loaded page, once it belongs to the selected tab (not the previous one).
+  const current = response?.tab === tab ? response : null;
+  const visible = current?.items ?? [];
+
+  // Keep the open devices dialog in sync after a refresh. A user who has left
+  // the current page (e.g. signed out while filtering "Signed in now") is
+  // looked up by email.
+  const devicesId = devices?.id;
+  const devicesEmail = devices?.email;
+  const devicesTab: Tab = devices?.role === "CANDIDATE" ? "CANDIDATES" : "STAFF";
+  useEffect(() => {
+    if (!response || !devicesId) return;
+    const fresh = response.items.find((u) => u.id === devicesId);
+    if (fresh) {
+      setDevices(fresh);
+      return;
+    }
+    let cancelled = false;
+    request<PageResponse<User>>(
+      `/admin/users?${toQuery({ tab: devicesTab, search: devicesEmail, page: 1, pageSize: 50 })}`,
+    )
+      .then((result) => {
+        if (!cancelled) setDevices(result.items.find((u) => u.id === devicesId) || null);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // Only a new response should refresh the dialog.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response]);
+
+  const counts = response?.counts;
+  const stats: { label: string; value?: number }[] = [
+    { label: isStaffTab ? "Staff accounts" : "Candidates", value: current?.stats.total },
+    isStaffTab
+      ? { label: "Admins", value: current?.stats.admins }
+      : { label: "Applied to a job", value: current?.stats.applied },
+    { label: "Signed in now", value: current?.stats.online },
+    { label: "Suspended", value: current?.stats.suspended },
+  ];
 
   async function run(action: () => Promise<unknown>, message: string) {
     setBusy(true);
     try {
       await action();
       toast.success(message);
-      await load();
+      await refresh();
       return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Action failed");
@@ -320,7 +335,7 @@ export default function UsersPage() {
           </p>
         </div>
         <div className="flex gap-2">
-          <button type="button" onClick={() => { setLoading(true); void load(); }} className={iconButton} aria-label="Refresh">
+          <button type="button" onClick={() => void refresh()} className={iconButton} aria-label="Refresh">
             <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
           </button>
           {isStaffTab && (
@@ -344,7 +359,7 @@ export default function UsersPage() {
               <Icon size={17} />
               {label}
               <span className={`rounded-full px-2 py-0.5 text-xs ${selected ? "bg-indigo-50 text-indigo-700" : "bg-slate-100 text-slate-600"}`}>
-                {counts[id]}
+                {counts?.[id] ?? "–"}
               </span>
             </button>
           );
@@ -355,14 +370,16 @@ export default function UsersPage() {
         {stats.map((s) => (
           <div key={s.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-xs font-semibold text-slate-500">{s.label}</p>
-            <p className="mt-1 text-2xl font-bold text-slate-900">{s.value}</p>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{s.value ?? "–"}</p>
           </div>
         ))}
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className={`grid gap-3 border-b border-slate-100 p-4 ${
-          isStaffTab ? "md:grid-cols-[minmax(0,1fr)_180px_180px]" : "md:grid-cols-[minmax(0,1fr)_180px]"
+          isStaffTab
+            ? "md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_160px_170px_200px]"
+            : "md:grid-cols-[minmax(0,1fr)_180px_200px]"
         }`}>
           <label className="relative">
             <span className="sr-only">Search {isStaffTab ? "staff" : "candidates"}</span>
@@ -386,14 +403,22 @@ export default function UsersPage() {
             <option value="SUSPENDED">Suspended</option>
             <option value="ONLINE">Signed in now</option>
           </select>
+          <select aria-label="Sort by" title="Sort by" value={sort}
+            onChange={(e) => setSort(e.target.value as SortOption)} className={field}>
+            {SORT_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
         </div>
 
-        {loading ? (
-          <p className="p-10 text-center text-sm text-slate-500">Loading users…</p>
-        ) : !filtered.length ? (
+        {!current ? (
+          <p className="p-10 text-center text-sm text-slate-500">
+            {error && !loading ? "Unable to load users." : "Loading users…"}
+          </p>
+        ) : !visible.length ? (
           <p className="p-10 text-center text-sm text-slate-500">No users match your filters.</p>
         ) : (
-          <div className="overflow-x-auto">
+          <div className={`overflow-x-auto transition-opacity ${loading ? "opacity-60" : ""}`} aria-busy={loading}>
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
                 <tr>
@@ -496,27 +521,22 @@ export default function UsersPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
-          <span>
-            Showing {filtered.length ? (page - 1) * PAGE_SIZE + 1 : 0}–{Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
-          </span>
-          <div className="flex items-center gap-2">
-            <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)} className={iconButton}>
-              <ChevronLeft size={16} />
-            </button>
-            <span>Page {page} of {pages}</span>
-            <button type="button" aria-label="Next page" disabled={page >= pages} onClick={() => setPage(page + 1)} className={iconButton}>
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+        <Pagination
+          page={page}
+          pageSize={pageSize}
+          total={current?.total ?? 0}
+          onPageChange={setPage}
+          onPageSizeChange={setPageSize}
+          loading={loading}
+          label="users"
+        />
       </section>
 
       {editing && (
         <StaffFormModal
           user={editing === "new" ? null : editing}
           onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); void load(); }}
+          onSaved={() => { setEditing(null); void refresh(); }}
         />
       )}
 

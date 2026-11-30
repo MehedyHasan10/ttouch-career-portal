@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 
 import toast from "react-hot-toast";
@@ -9,13 +9,16 @@ import { API } from "@/lib/api";
 
 import { useAdminData } from "@/components/admin/useAdminData";
 
+import { usePagedList, useDebouncedValue } from "@/components/admin/usePagedList";
+
+import Pagination from "@/components/admin/Pagination";
+
 import AdminGate from "@/components/admin/AdminGate";
 
 import {
+  ArrowUpDown,
   Building2,
   Check,
-  ChevronLeft,
-  ChevronRight,
   Pencil,
   Plus,
   RefreshCw,
@@ -35,16 +38,38 @@ type Department = {
 const field =
   "h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50";
 
-const PAGE_SIZE = 10;
+// "<sort key>:<order>", as accepted by GET /api/departments.
+const sortOptions = [
+  { value: "name:asc", label: "Name (A–Z)" },
+  { value: "name:desc", label: "Name (Z–A)" },
+  { value: "jobs:desc", label: "Most job posts" },
+  { value: "jobs:asc", label: "Fewest job posts" },
+  { value: "teamMembers:desc", label: "Most team members" },
+  { value: "teamMembers:asc", label: "Fewest team members" },
+];
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData(["departments"]);
-
-  const departments = (data.departments || []) as Department[];
+  // Only the session is needed here; the directory is paged on the server.
+  const { user, loading } = useAdminData([]);
 
   const [name, setName] = useState("");
 
   const [search, setSearch] = useState("");
+
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+
+  const [sort, setSort] = useState(sortOptions[0].value);
+
+  const [sortKey, sortOrder] = sort.split(":");
+
+  const list = usePagedList<Department, { totalDepartments?: number }>(
+    "/departments",
+    { search: debouncedSearch, sort: sortKey, order: sortOrder },
+  );
+
+  const departments = list.items;
+
+  const refresh = list.refresh;
 
   const [editing, setEditing] = useState<Department | null>(null);
 
@@ -54,37 +79,11 @@ export default function Page() {
 
   const [busy, setBusy] = useState(false);
 
-  const [page, setPage] = useState(1);
   const [portalReady, setPortalReady] = useState(false);
 
   useEffect(() => {
     setPortalReady(true);
   }, []);
-
-  const filtered = useMemo(
-    () =>
-      departments
-
-        .filter((d) =>
-          d.name.toLowerCase().includes(search.trim().toLowerCase()),
-        )
-
-        .sort((a, b) => a.name.localeCompare(b.name)),
-
-    [departments, search],
-  );
-
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-
-  useEffect(() => {
-    setPage(1);
-  }, [search]);
-
-  useEffect(() => {
-    if (page > pages) setPage(pages);
-  }, [page, pages]);
-
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
 
   async function request(
     path: string,
@@ -228,7 +227,7 @@ export default function Page() {
               </p>
 
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {departments.length}
+                {list.response?.totalDepartments?.toLocaleString() ?? "—"}
               </p>
             </div>
 
@@ -244,7 +243,7 @@ export default function Page() {
               </p>
 
               <p className="mt-2 text-3xl font-bold text-slate-900">
-                {filtered.length}
+                {list.response ? list.total.toLocaleString() : "—"}
               </p>
             </div>
 
@@ -301,18 +300,42 @@ export default function Page() {
               </p>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search
-                size={17}
-                className="absolute left-3 top-3.5 text-slate-400"
-              />
+            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+              <div className="relative w-full sm:w-72">
+                <Search
+                  size={17}
+                  className="absolute left-3 top-3.5 text-slate-400"
+                />
 
-              <input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search departments..."
-                className={`${field} pl-10`}
-              />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search departments..."
+                  aria-label="Search departments"
+                  className={`${field} pl-10`}
+                />
+              </div>
+
+              <div className="relative w-full sm:w-56">
+                <ArrowUpDown
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-3.5 text-slate-400"
+                />
+
+                <select
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                  aria-label="Sort departments"
+                  title="Sort by"
+                  className={`${field} appearance-none pr-10`}
+                >
+                  {sortOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
           </div>
 
@@ -340,8 +363,10 @@ export default function Page() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
-                {visible.map((d) => (
+              <tbody
+                className={`divide-y divide-slate-100 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+              >
+                {departments.map((d) => (
                   <tr key={d.id} className="hover:bg-slate-50/80">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -395,43 +420,26 @@ export default function Page() {
               </tbody>
             </table>
 
-            {filtered.length === 0 && (
+            {departments.length === 0 && (
               <div className="px-6 py-14 text-center text-sm text-slate-500">
-                No departments found.
+                {list.loading
+                  ? "Loading departments…"
+                  : list.error
+                    ? `Unable to load departments: ${list.error}`
+                    : "No departments found."}
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-6 py-4 text-sm text-slate-500">
-            <span>
-              Showing {filtered.length ? (page - 1) * PAGE_SIZE + 1 : 0}–
-              {Math.min(page * PAGE_SIZE, filtered.length)} of {filtered.length}
-            </span>
-
-            <div className="flex items-center gap-3">
-              <button
-                disabled={page === 1}
-                type="button"
-                onClick={() => setPage((p) => p - 1)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronLeft size={17} />
-              </button>
-
-              <span>
-                Page {page} of {pages}
-              </span>
-
-              <button
-                disabled={page === pages}
-                type="button"
-                onClick={() => setPage((p) => p + 1)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="departments"
+          />
         </section>
       </div>
 

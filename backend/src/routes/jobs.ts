@@ -10,13 +10,77 @@ import {
   z,
 } from "../core/shared.js";
 import { shiftList } from "../core/shifts.js";
+import {
+  isPaged,
+  pageParams,
+  paged,
+  queryEnum,
+  queryText,
+  sortParams,
+  querySearch,
+} from "../core/pagination.js";
+import type { Prisma } from "@prisma/client";
+import type { Request } from "express";
 
 const router = Router();
+
+const JOB_STATUSES = ["DRAFT", "PUBLISHED", "CLOSED"] as const;
+const JOB_SORT_KEYS = ["createdAt", "title", "deadline", "status"] as const;
+
+/**
+ * One page of the admin job list. Search, filters and sort run in the
+ * database; `stats` counts every job by status (not just the filtered set)
+ * for the summary cards.
+ */
+async function pagedJobs(req: Request) {
+  const { page, pageSize, skip, take } = pageParams(req);
+  const search = querySearch(req);
+  const status = queryEnum(req, "status", JOB_STATUSES);
+  const departmentId = queryText(req, "departmentId");
+  const { key, order } = sortParams(req, JOB_SORT_KEYS, "createdAt", "desc");
+
+  const where: Prisma.JobWhereInput = {
+    ...(status ? { status } : {}),
+    ...(departmentId ? { departmentId } : {}),
+    ...(search
+      ? {
+          OR: [
+            { title: { contains: search, mode: "insensitive" } },
+            { description: { contains: search, mode: "insensitive" } },
+            { department: { name: { contains: search, mode: "insensitive" } } },
+          ],
+        }
+      : {}),
+  };
+
+  const [items, total, byStatus] = await Promise.all([
+    db.job.findMany({
+      where,
+      include: { department: true },
+      // The id tie-break keeps pages stable when sort values repeat.
+      orderBy: [{ [key]: order } as Prisma.JobOrderByWithRelationInput, { id: order }],
+      skip,
+      take,
+    }),
+    db.job.count({ where }),
+    db.job.groupBy({ by: ["status"], _count: { _all: true } }),
+  ]);
+
+  const stats = { total: 0, DRAFT: 0, PUBLISHED: 0, CLOSED: 0 };
+  for (const row of byStatus) {
+    stats[row.status] = row._count._all;
+    stats.total += row._count._all;
+  }
+
+  return paged(items, total, { page, pageSize }, { stats });
+}
 
 // ============================================
 // GET ALL JOBS
 // Public: Published jobs with future deadlines
 // Admin/HR/Reviewer: All jobs with ?all=true
+// Admin/HR/Reviewer: one page with ?all=true&page=&pageSize=
+//   (+ search, status, departmentId, sort, order)
 // ============================================
 
 router.get(
@@ -31,6 +95,20 @@ router.get(
 
       canViewAll =
         session.ok && ["ADMIN", "HR", "REVIEWER"].includes(session.user.role);
+
+      // Paging is an admin-list feature: say why instead of silently
+      // returning the public array in a shape the pager can't read.
+      if (isPaged(req)) {
+        if (!session.ok)
+          return res
+            .status(session.status)
+            .json({ message: session.message, code: session.code });
+        if (!canViewAll)
+          return res.status(403).json({ message: "Permission denied" });
+        return res.status(200).json(await pagedJobs(req));
+      }
+    } else if (req.query.all === "true" && isPaged(req)) {
+      return res.status(401).json({ message: "Please log in" });
     }
 
     const jobs = await db.job.findMany({

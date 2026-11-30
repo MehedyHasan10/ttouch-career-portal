@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { statusTone } from "@/lib/statusColors";
 
 export type Item = Record<string, any>;
 export const applicationStatuses = [
@@ -53,15 +54,12 @@ export function Empty({ children }: { children: ReactNode }) {
   );
 }
 export function Status({ value }: { value: string }) {
-  const cls = ["HIRED", "PUBLISHED", "REVIEWED"].includes(value)
-    ? "bg-emerald-50 text-emerald-700"
-    : ["REJECTED", "CLOSED"].includes(value)
-      ? "bg-red-50 text-red-700"
-      : "bg-violet-50 text-violet-700";
+  const tone = statusTone(value);
   return (
     <span
-      className={`inline-flex rounded-lg px-2.5 py-1 text-xs font-semibold ${cls}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${tone.badge}`}
     >
+      <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} />
       {value.replaceAll("_", " ")}
     </span>
   );

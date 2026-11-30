@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ClipboardList, BriefcaseBusiness, Building2,
   UsersRound, UserRoundSearch, BookOpenCheck, ListChecks,
   CalendarDays, ShieldCheck, LogOut, Menu, X,
-  ChevronRight, RefreshCw, UserCog, CircleUserRound,
+  ChevronRight, RefreshCw, UserCog, CircleUserRound, Mail, ScrollText,
 } from "lucide-react";
 import { request } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -26,6 +26,12 @@ const navigation = [
   { href: "/admin/reviews", label: "Exam Reviews", icon: ShieldCheck },
 ];
 
+// Administrator-only configuration.
+const settingsNavigation = [
+  { href: "/admin/settings/email", label: "Email Settings", icon: Mail },
+  { href: "/admin/settings/audit", label: "Audit Log", icon: ScrollText },
+];
+
 const accountNavigation = [
   { href: "/admin/users", label: "Users", icon: UserCog, adminOnly: true },
   { href: "/admin/account", label: "My Account", icon: CircleUserRound, adminOnly: false },
@@ -38,7 +44,8 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const { user } = useSession();
   const accountLinks = accountNavigation.filter((item) => !item.adminOnly || user?.role === "ADMIN");
-  const active = [...navigation, ...accountLinks].find(({ href }) =>
+  const settingsLinks = user?.role === "ADMIN" ? settingsNavigation : [];
+  const active = [...navigation, ...settingsLinks, ...accountLinks].find(({ href }) =>
     href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
   );
 
@@ -86,6 +93,14 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
         <nav aria-label="Admin navigation" className="space-y-1">
           {navigation.map(renderLink)}
         </nav>
+        {settingsLinks.length > 0 && (
+          <>
+            <p className="mb-3 mt-6 px-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">Settings</p>
+            <nav aria-label="Settings navigation" className="space-y-1">
+              {settingsLinks.map(renderLink)}
+            </nav>
+          </>
+        )}
         <p className="mb-3 mt-6 px-3 text-[10px] font-extrabold uppercase tracking-[0.2em] text-slate-400">Account</p>
         <nav aria-label="Account navigation" className="space-y-1">
           {accountLinks.map(renderLink)}

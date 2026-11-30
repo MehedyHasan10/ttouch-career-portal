@@ -1,7 +1,8 @@
 import { Router } from "express";
-import { Role } from "@prisma/client";
+import { Prisma, Role } from "@prisma/client";
 import { db, auth, roles, wrap, revokeSessions, z, bcrypt } from "../core/shared.js";
 import { sendPhoto } from "../core/photos.js";
+import { isPaged, paged, pageParams, queryEnum, queryText, sortParams, escapeLike } from "../core/pagination.js";
 
 const router = Router();
 
@@ -22,9 +23,9 @@ const userSelect = {
   _count: { select: { applications: true } },
 } as const;
 
-const activeSessionWhere = () => ({
+const activeSessionWhere = (now = new Date()) => ({
   revokedAt: null,
-  expiresAt: { gt: new Date() },
+  expiresAt: { gt: now },
 });
 
 const sessionSelect = {
@@ -68,33 +69,193 @@ async function findTarget(id: string) {
   return db.user.findUnique({ where: { id }, select: { id: true, role: true } });
 }
 
+const USER_TABS = ["CANDIDATES", "STAFF"] as const;
+const USER_STATUSES = ["ACTIVE", "SUSPENDED", "ONLINE"] as const;
+const USER_SORTS = ["createdAt", "name", "email", "lastSeen"] as const;
+
+type UserFilters = {
+  roles: Role[];
+  search?: string;
+  status?: (typeof USER_STATUSES)[number];
+  now: Date;
+};
+
+// A user row of the admin list: profile, active sessions (newest first).
+const listSelect = (now: Date) =>
+  ({
+    ...userSelect,
+    sessions: {
+      where: activeSessionWhere(now),
+      select: sessionSelect,
+      orderBy: { lastSeenAt: "desc" as const },
+    },
+  }) satisfies Prisma.UserSelect;
+
+
+function userWhere({ roles, search, status, now }: UserFilters): Prisma.UserWhereInput {
+  const contains = search ? escapeLike(search) : undefined;
+  return {
+    role: { in: roles },
+    ...(contains
+      ? {
+          OR: [
+            { name: { contains, mode: "insensitive" } },
+            { email: { contains, mode: "insensitive" } },
+            { phone: { contains, mode: "insensitive" } },
+          ],
+        }
+      : {}),
+    ...(status === "ACTIVE" ? { bannedAt: null } : {}),
+    ...(status === "SUSPENDED" ? { bannedAt: { not: null } } : {}),
+    ...(status === "ONLINE" ? { sessions: { some: activeSessionWhere(now) } } : {}),
+  };
+}
+
+/**
+ * One page of user ids ordered by last activity (the latest session activity,
+ * including ended sessions). Prisma cannot order by a relation's MAX, so this
+ * is userWhere() in SQL. Users who never signed in count as the least recent.
+ */
+async function idsByLastSeen(
+  { roles, search, status, now }: UserFilters,
+  order: "asc" | "desc",
+  skip: number,
+  take: number,
+) {
+  const conditions = [Prisma.sql`u."role"::text IN (${Prisma.join(roles)})`];
+
+  if (search) {
+    const pattern = `%${escapeLike(search)}%`;
+    conditions.push(
+      Prisma.sql`(u."name" ILIKE ${pattern} OR u."email" ILIKE ${pattern} OR u."phone" ILIKE ${pattern})`,
+    );
+  }
+
+  if (status === "ACTIVE") conditions.push(Prisma.sql`u."bannedAt" IS NULL`);
+  if (status === "SUSPENDED") conditions.push(Prisma.sql`u."bannedAt" IS NOT NULL`);
+  // Timestamps are stored as UTC without a zone, so compare against UTC text.
+  if (status === "ONLINE")
+    conditions.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "Session" s
+      WHERE s."userId" = u."id" AND s."revokedAt" IS NULL AND s."expiresAt" > ${now.toISOString()}::timestamp
+    )`);
+
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT u."id"
+    FROM "User" u
+    LEFT JOIN (
+      SELECT "userId", MAX("lastSeenAt") AS "lastSeenAt" FROM "Session" GROUP BY "userId"
+    ) ls ON ls."userId" = u."id"
+    WHERE ${Prisma.join(conditions, " AND ")}
+    ORDER BY ls."lastSeenAt" ${order === "asc" ? Prisma.sql`ASC NULLS FIRST` : Prisma.sql`DESC NULLS LAST`}, u."id" ASC
+    LIMIT ${take} OFFSET ${skip}`;
+
+  return rows.map((r) => r.id);
+}
+
+// Without `page`/`pageSize`: every user, newest first. With them: one page of
+// a tab (CANDIDATES | STAFF), filtered by `search`, `role` (staff tab only)
+// and `status` (ACTIVE | SUSPENDED | ONLINE), sorted by `sort`/`order`, plus
+// the tab badge `counts` and the current tab's unfiltered `stats`.
 router.get(
   "/api/admin/users",
 
   ...adminOnly,
 
-  wrap(async (_req, res) => {
-    const users = await db.user.findMany({
-      select: {
-        ...userSelect,
-        sessions: {
-          where: activeSessionWhere(),
-          select: sessionSelect,
-          orderBy: { lastSeenAt: "desc" },
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
+  wrap(async (req, res) => {
+    if (!isPaged(req)) {
+      const users = await db.user.findMany({
+        select: listSelect(new Date()),
+        orderBy: { createdAt: "desc" },
+      });
 
-    // Last activity across all sessions, including ended ones.
-    const lastSeen = await db.session.groupBy({
-      by: ["userId"],
-      _max: { lastSeenAt: true },
-    });
+      // Last activity across all sessions, including ended ones.
+      const lastSeen = await db.session.groupBy({
+        by: ["userId"],
+        _max: { lastSeenAt: true },
+      });
+      const lastSeenByUser = new Map(lastSeen.map((s) => [s.userId, s._max.lastSeenAt]));
+
+      return res.json(
+        users.map((u) => ({ ...u, lastSeenAt: lastSeenByUser.get(u.id) ?? null })),
+      );
+    }
+
+    const params = pageParams(req);
+    const tab = queryEnum(req, "tab", USER_TABS) ?? "CANDIDATES";
+    const role = queryEnum(req, "role", STAFF_ROLES);
+    const sort = sortParams(req, USER_SORTS, "createdAt");
+    const now = new Date();
+
+    const tabRoles: Role[] = tab === "STAFF" ? [...STAFF_ROLES] : ["CANDIDATE"];
+    const filters: UserFilters = {
+      roles: tab === "STAFF" && role ? [role] : tabRoles,
+      search: queryText(req, "search"),
+      status: queryEnum(req, "status", USER_STATUSES),
+      now,
+    };
+    const where = userWhere(filters);
+    const tabWhere: Prisma.UserWhereInput = { role: { in: tabRoles } };
+    const select = listSelect(now);
+
+    const orderBy: Prisma.UserOrderByWithRelationInput[] = [
+      sort.key === "name"
+        ? { name: sort.order }
+        : sort.key === "email"
+          ? { email: sort.order }
+          : { createdAt: sort.order },
+      { id: "asc" },
+    ];
+
+    const loadPage = async () => {
+      if (sort.key !== "lastSeen")
+        return db.user.findMany({ where, select, orderBy, skip: params.skip, take: params.take });
+
+      const ids = await idsByLastSeen(filters, sort.order, params.skip, params.take);
+      const byId = new Map(
+        (await db.user.findMany({ where: { id: { in: ids } }, select })).map((u) => [u.id, u]),
+      );
+      return ids.flatMap((id) => byId.get(id) ?? []);
+    };
+
+    const [users, total, byRole, online, suspended, applied] = await Promise.all([
+      loadPage(),
+      db.user.count({ where }),
+      db.user.groupBy({ by: ["role"], _count: { _all: true } }),
+      db.user.count({ where: { ...tabWhere, sessions: { some: activeSessionWhere(now) } } }),
+      db.user.count({ where: { ...tabWhere, bannedAt: { not: null } } }),
+      tab === "CANDIDATES"
+        ? db.user.count({ where: { role: "CANDIDATE", applications: { some: {} } } })
+        : Promise.resolve(0),
+    ]);
+
+    // Last activity across all sessions (including ended ones), for this page only.
+    const lastSeen = users.length
+      ? await db.session.groupBy({
+          by: ["userId"],
+          where: { userId: { in: users.map((u) => u.id) } },
+          _max: { lastSeenAt: true },
+        })
+      : [];
     const lastSeenByUser = new Map(lastSeen.map((s) => [s.userId, s._max.lastSeenAt]));
 
+    const roleCount = (r: Role) => byRole.find((g) => g.role === r)?._count._all ?? 0;
+    const counts = {
+      CANDIDATES: roleCount("CANDIDATE"),
+      STAFF: STAFF_ROLES.reduce((sum, r) => sum + roleCount(r), 0),
+    };
+    const stats =
+      tab === "STAFF"
+        ? { total: counts.STAFF, admins: roleCount("ADMIN"), online, suspended }
+        : { total: counts.CANDIDATES, applied, online, suspended };
+
     res.json(
-      users.map((u) => ({ ...u, lastSeenAt: lastSeenByUser.get(u.id) ?? null })),
+      paged(
+        users.map((u) => ({ ...u, lastSeenAt: lastSeenByUser.get(u.id) ?? null })),
+        total,
+        params,
+        { tab, counts, stats },
+      ),
     );
   }),
 );

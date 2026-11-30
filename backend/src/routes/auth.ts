@@ -13,7 +13,6 @@ import {
   endSession,
   revokeSessions,
   publicUser,
-  mail,
   extractCV,
   evaluateAnswer,
   z,
@@ -23,6 +22,7 @@ import {
   bcrypt,
   jwt,
 } from "../core/shared.js";
+import { mail } from "../core/email/queue.js";
 import {
   profilePhoto,
   skillList,

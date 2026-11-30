@@ -1,6 +1,7 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import toast from "react-hot-toast";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -15,20 +16,15 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { request } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
 import AdminGate from "@/components/admin/AdminGate";
 
-type Application = {
-  id: string;
-  status?: string;
-  createdAt?: string;
-  user?: { name?: string; email?: string };
-  job?: { title?: string };
-};
-
-type Job = {
-  id: string;
-  status?: string;
+type Stats = {
+  applications: { total: number; byStatus: Record<string, number> };
+  openJobs: number;
+  talentPool: number;
+  examSubmissions: number;
 };
 
 type Metric = {
@@ -102,27 +98,36 @@ function SectionHeading({
 }
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData([
-    "applications",
-    "jobs",
-    "pool",
-    "attempts",
-  ]);
+  const { user, loading } = useAdminData([]);
+  // Counts come from the database; the overview doesn't download the lists.
+  const [stats, setStats] = useState<Stats | null>(null);
 
-  const applications = (data.applications ?? []) as Application[];
-  const jobs = (data.jobs ?? []) as Job[];
-  const talentCount = data.pool?.length ?? 0;
-  const attemptCount = data.attempts?.length ?? 0;
+  const refresh = useCallback(async () => {
+    try {
+      setStats(await request<Stats>("/admin/stats"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Unable to load the overview");
+    }
+  }, []);
 
-  const openJobs = jobs.filter((job) => job.status === "PUBLISHED").length;
-  const shortlisted = applications.filter((app) => app.status === "SHORTLISTED").length;
-  const hired = applications.filter((app) => app.status === "HIRED").length;
-  const interviewCount = applications.filter((app) => app.status === "INTERVIEW").length;
+  useEffect(() => {
+    if (user) void refresh();
+  }, [user, refresh]);
+
+  const byStatus = stats?.applications.byStatus ?? {};
+  const countOf = (status: string) => byStatus[status] ?? 0;
+  const talentCount = stats?.talentPool ?? 0;
+  const attemptCount = stats?.examSubmissions ?? 0;
+
+  const openJobs = stats?.openJobs ?? 0;
+  const shortlisted = countOf("SHORTLISTED");
+  const hired = countOf("HIRED");
+  const interviewCount = countOf("INTERVIEW");
 
   const metrics: Metric[] = [
     {
       label: "Total applications",
-      value: applications.length,
+      value: stats?.applications.total ?? 0,
       href: "/admin/applications",
       icon: UsersRound,
       note: "Candidate submissions",
@@ -160,7 +165,7 @@ export default function Page() {
 
   const pipeline = PIPELINE.map((item) => ({
     ...item,
-    count: applications.filter((app) => app.status === item.status).length,
+    count: countOf(item.status),
   }));
   const maxPipelineCount = Math.max(1, ...pipeline.map((item) => item.count));
 

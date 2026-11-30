@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { createPortal } from "react-dom";
 
@@ -19,15 +19,18 @@ import { useAdminData } from "@/components/admin/useAdminData";
 
 import { useAction } from "@/components/admin/useAction";
 
+import { usePagedList, useDebouncedValue } from "@/components/admin/usePagedList";
+
+import Pagination from "@/components/admin/Pagination";
+
 import AdminGate from "@/components/admin/AdminGate";
 
-import { Status, jobStatuses } from "@/components/admin/ui";
+import { Status, jobStatuses, type Item } from "@/components/admin/ui";
 
 import {
+  ArrowUpDown,
   BriefcaseBusiness,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   CircleCheck,
   Clock3,
   FilePlus2,
@@ -72,7 +75,19 @@ const emptyForm = {
   shifts: [] as Shift[],
 };
 
-const pageSizes = [5, 10, 20, 50];
+// Counts over every job (not just the filtered page) for the stat cards.
+type JobStats = { total: number; DRAFT: number; PUBLISHED: number; CLOSED: number };
+
+// "<sort key>:<order>", as accepted by GET /api/jobs.
+const sortOptions = [
+  { value: "createdAt:desc", label: "Newest first" },
+  { value: "createdAt:asc", label: "Oldest first" },
+  { value: "title:asc", label: "Title (A–Z)" },
+  { value: "title:desc", label: "Title (Z–A)" },
+  { value: "deadline:asc", label: "Deadline (soonest)" },
+  { value: "deadline:desc", label: "Deadline (latest)" },
+  { value: "status:asc", label: "Status" },
+];
 
 function readableDate(value: unknown) {
   if (!value) return "—";
@@ -91,13 +106,13 @@ function readableDate(value: unknown) {
 }
 
 export default function Page() {
-  const { data, user, loading, refresh } = useAdminData([
-    "jobs",
-
-    "departments",
-  ]);
-
-  const action = useAction(refresh);
+  // Departments feed the form and the filter; jobs are paged on the server.
+  const {
+    data,
+    user,
+    loading,
+    refresh: refreshDepartments,
+  } = useAdminData(["departments"]);
 
   const [form, setForm] = useState(emptyForm);
 
@@ -107,13 +122,29 @@ export default function Page() {
 
   const [search, setSearch] = useState("");
 
+  const debouncedSearch = useDebouncedValue(search.trim(), 300);
+
   const [department, setDepartment] = useState("ALL");
 
   const [status, setStatus] = useState("ALL");
 
-  const [page, setPage] = useState(1);
+  const [sort, setSort] = useState(sortOptions[0].value);
 
-  const [pageSize, setPageSize] = useState(10);
+  const [sortKey, sortOrder] = sort.split(":");
+
+  const list = usePagedList<Item, { stats?: JobStats }>("/jobs?all=true", {
+    search: debouncedSearch,
+
+    departmentId: department,
+
+    status,
+
+    sort: sortKey,
+
+    order: sortOrder,
+  });
+
+  const action = useAction(list.refresh);
 
   const [showForm, setShowForm] = useState(true);
 
@@ -131,57 +162,20 @@ export default function Page() {
 
   const [previewJob, setPreviewJob] = useState<Record<string, any> | null>(null);
 
-  const jobs = data.jobs || [];
+  const jobs = list.items;
+
+  const stats = list.response?.stats;
 
   const departments = data.departments || [];
 
-  const departmentName = (job: (typeof jobs)[number]) =>
+  const departmentName = (job: Item) =>
     job.department?.name ||
     departments.find((d) => String(d.id) === String(job.departmentId))?.name ||
     "Unassigned";
 
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase();
-
-    return jobs.filter((job) => {
-      const dept = departmentName(job);
-
-      return (
-        `${job.title || ""} ${job.description || ""} ${dept}`
-
-          .toLowerCase()
-
-          .includes(term) &&
-        (department === "ALL" ||
-          String(job.departmentId || job.department?.id) === department) &&
-        (status === "ALL" || job.status === status)
-      );
-    });
-
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [jobs, departments, search, department, status]);
-
-  useEffect(() => {
-    setPage(1);
-  }, [search, department, status, pageSize]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
-
-  const safePage = Math.min(page, pages);
-
-  const start = (safePage - 1) * pageSize;
-
-  const visibleJobs = filtered.slice(start, start + pageSize);
-
-  const active = jobs.filter((job) => job.status === "PUBLISHED").length;
-
-  const draft = jobs.filter((job) => job.status === "DRAFT").length;
-
-  const closed = jobs.filter((job) => job.status === "CLOSED").length;
-
   const hasFilters = search || department !== "ALL" || status !== "ALL";
 
-  function startEdit(job: (typeof jobs)[number]) {
+  function startEdit(job: Item) {
     const date = job.deadline ? new Date(String(job.deadline)) : null;
 
     const localDeadline =
@@ -252,7 +246,7 @@ export default function Page() {
 
       toast.success("Job deleted successfully");
 
-      await refresh();
+      await list.refresh();
     } catch (error) {
       console.error("Delete job failed:", error);
 
@@ -363,7 +357,7 @@ export default function Page() {
 
       setForm(emptyForm);
 
-      await refresh();
+      await list.refresh();
     } catch (error) {
       const { default: toast } = await import("react-hot-toast");
 
@@ -414,7 +408,9 @@ export default function Page() {
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => void refresh()}
+                onClick={() =>
+                  void Promise.all([list.refresh(), refreshDepartments()])
+                }
                 className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 text-sm font-semibold hover:bg-white/20"
               >
                 <RefreshCw size={16} /> Refresh
@@ -444,7 +440,7 @@ export default function Page() {
             {
               label: "Total Job Posts",
 
-              count: jobs.length,
+              count: stats?.total,
 
               icon: BriefcaseBusiness,
 
@@ -454,7 +450,7 @@ export default function Page() {
             {
               label: "Published",
 
-              count: active,
+              count: stats?.PUBLISHED,
 
               icon: CircleCheck,
 
@@ -464,7 +460,7 @@ export default function Page() {
             {
               label: "Draft",
 
-              count: draft,
+              count: stats?.DRAFT,
 
               icon: Clock3,
 
@@ -474,7 +470,7 @@ export default function Page() {
             {
               label: "Closed",
 
-              count: closed,
+              count: stats?.CLOSED,
 
               icon: Layers3,
 
@@ -489,7 +485,7 @@ export default function Page() {
                 <p className="text-sm font-medium text-slate-500">{label}</p>
 
                 <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-                  {count}
+                  {count === undefined ? "—" : count.toLocaleString()}
                 </p>
               </div>
 
@@ -714,7 +710,8 @@ export default function Page() {
               </h2>
 
               <p className="mt-1 text-sm text-slate-500">
-                Showing {filtered.length} of {jobs.length} job posts
+                Showing {list.total.toLocaleString()} of{" "}
+                {(stats?.total ?? 0).toLocaleString()} job posts
               </p>
             </div>
 
@@ -736,7 +733,7 @@ export default function Page() {
           </div>
 
           <div className="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-5 md:grid-cols-2 md:p-7 xl:grid-cols-12">
-            <label className="block xl:col-span-6">
+            <label className="block xl:col-span-4">
               <span className={fieldLabel}>Search job posts</span>
 
               <span className="relative block">
@@ -772,7 +769,7 @@ export default function Page() {
               </select>
             </label>
 
-            <label className="block xl:col-span-3">
+            <label className="block xl:col-span-2">
               <span className={fieldLabel}>Publication status</span>
 
               <span className="relative block">
@@ -791,6 +788,29 @@ export default function Page() {
                   {jobStatuses.map((s) => (
                     <option key={s} value={s}>
                       {s}
+                    </option>
+                  ))}
+                </select>
+              </span>
+            </label>
+
+            <label className="block xl:col-span-3">
+              <span className={fieldLabel}>Sort by</span>
+
+              <span className="relative block">
+                <ArrowUpDown
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-5 text-slate-400"
+                />
+
+                <select
+                  className={`${field} appearance-none pr-10`}
+                  value={sort}
+                  onChange={(e) => setSort(e.target.value)}
+                >
+                  {sortOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
                     </option>
                   ))}
                 </select>
@@ -827,8 +847,10 @@ export default function Page() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
-                {visibleJobs.map((job) => (
+              <tbody
+                className={`divide-y divide-slate-100 transition-opacity ${list.loading ? "opacity-60" : ""}`}
+              >
+                {jobs.map((job) => (
                   <tr
                     key={String(job.id)}
                     className="transition hover:bg-slate-50/80"
@@ -936,69 +958,37 @@ export default function Page() {
               </tbody>
             </table>
 
-            {!filtered.length && (
+            {!jobs.length && (
               <div className="flex flex-col items-center px-6 py-16 text-center">
                 <BriefcaseBusiness size={32} className="text-slate-300" />
 
                 <p className="mt-3 font-semibold text-slate-800">
-                  No matching job posts
+                  {list.loading
+                    ? "Loading job posts…"
+                    : list.error
+                      ? "Unable to load job posts"
+                      : "No matching job posts"}
                 </p>
 
-                <p className="mt-1 text-sm text-slate-500">
-                  Create a job or adjust the search and filters.
-                </p>
+                {!list.loading && (
+                  <p className="mt-1 text-sm text-slate-500">
+                    {list.error ||
+                      "Create a job or adjust the search and filters."}
+                  </p>
+                )}
               </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 bg-slate-50/60 px-5 py-4 md:px-7">
-            <p className="text-xs text-slate-500">
-              {filtered.length
-                ? `Showing ${start + 1}–${Math.min(start + pageSize, filtered.length)} of ${filtered.length} jobs`
-                : "Showing 0 jobs"}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <label className="flex items-center gap-2 text-xs text-slate-600">
-                Rows per page
-                <select
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs"
-                  value={pageSize}
-                  onChange={(e) => setPageSize(Number(e.target.value))}
-                >
-                  {pageSizes.map((n) => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <span className="text-xs font-semibold text-slate-600">
-                Page {safePage} of {pages}
-              </span>
-
-              <button
-                type="button"
-                aria-label="Previous page"
-                disabled={safePage <= 1}
-                onClick={() => setPage((n) => Math.max(1, n - 1))}
-                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-              >
-                <ChevronLeft size={17} />
-              </button>
-
-              <button
-                type="button"
-                aria-label="Next page"
-                disabled={safePage >= pages}
-                onClick={() => setPage((n) => Math.min(pages, n + 1))}
-                className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 disabled:opacity-40"
-              >
-                <ChevronRight size={17} />
-              </button>
-            </div>
-          </div>
+          <Pagination
+            page={list.page}
+            pageSize={list.pageSize}
+            total={list.total}
+            onPageChange={list.setPage}
+            onPageSizeChange={list.setPageSize}
+            loading={list.loading}
+            label="jobs"
+          />
         </section>
       </div>
 

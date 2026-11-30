@@ -13,6 +13,9 @@ import examsRoutes from "./routes/exams.js";
 import interviewsRoutes from "./routes/interviews.js";
 import profileRoutes from "./routes/profile.js";
 import usersRoutes from "./routes/users.js";
+import settingsRoutes from "./routes/settings.js";
+import statsRoutes from "./routes/stats.js";
+import { startEmailWorker } from "./core/email/queue.js";
 
 app.use(authRoutes);
 app.use(departmentsRoutes);
@@ -25,6 +28,8 @@ app.use(examsRoutes);
 app.use(interviewsRoutes);
 app.use(profileRoutes);
 app.use(usersRoutes);
+app.use(settingsRoutes);
+app.use(statsRoutes);
 
 registerErrorHandler();
 
@@ -33,5 +38,8 @@ app.listen(Number(process.env.PORT || 5005), () =>
   console.log("TTouch API running"),
 
 );
+
+// Delivers queued emails in the background, with retries.
+startEmailWorker();
 
 if (process.env.ENABLE_GRPC === "true") startGrpc(db);
