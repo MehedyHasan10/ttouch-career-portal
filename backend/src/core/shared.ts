@@ -67,6 +67,9 @@ app.use(
     origin,
 
     credentials: true,
+
+    // Lets the admin app read the file name of exports (e.g. the heatmap).
+    exposedHeaders: ["Content-Disposition"],
   }),
 );
 
@@ -382,6 +385,9 @@ const publicUser = (u: any) => ({
 
   // A link rather than the Base64 photo: /auth/me runs on every page change.
   imageUrl: u.imageUrl ? userPhotoPath(u.id) : null,
+
+  // null until the user picks one; the browser's choice applies meanwhile.
+  theme: u.themePreference ?? null,
 });
 
 

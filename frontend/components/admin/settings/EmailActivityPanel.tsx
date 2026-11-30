@@ -57,6 +57,7 @@ const TEMPLATE_LABELS: Record<string, string> = {
   APPLICATION_REJECTED: "Rejection",
   EXAM_RESULT: "Exam result",
   JOB_OFFER: "Job offer",
+  PASSWORD_RESET: "Password reset",
 };
 
 const field =

@@ -618,7 +618,7 @@ export default function Page() {
                   ].map((heading) => (
                     <th
                       key={heading}
-                      className="whitespace-nowrap border-b border-slate-100 px-5 py-4"
+                      className={`whitespace-nowrap border-b border-slate-100 px-5 py-4 ${heading === "Actions" ? "text-center" : ""}`}
                     >
                       {heading}
                     </th>
@@ -716,7 +716,7 @@ export default function Page() {
                       </td>
 
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-center gap-2">
                           <button
                             type="button"
                             onClick={() => setDetailsApp(app)}

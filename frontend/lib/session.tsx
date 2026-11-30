@@ -11,6 +11,7 @@ import {
 import { usePathname } from "next/navigation";
 import { request } from "@/lib/api";
 import { clearPendingApplication } from "@/lib/pendingApplication";
+import { isThemePreference, useTheme, type ThemePreference } from "@/lib/theme";
 
 export type SessionUser = {
   id: string;
@@ -18,6 +19,7 @@ export type SessionUser = {
   email: string;
   role: string;
   imageUrl?: string | null;
+  theme?: ThemePreference | null;
 };
 
 type SessionState = {
@@ -34,6 +36,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const { syncAccount } = useTheme();
+
+  // Signed-in users get their saved theme on every device.
+  useEffect(() => {
+    if (loading) return;
+    syncAccount(Boolean(user), isThemePreference(user?.theme) ? user!.theme! : null);
+  }, [user, loading, syncAccount]);
 
   const refresh = useCallback(async () => {
     try {

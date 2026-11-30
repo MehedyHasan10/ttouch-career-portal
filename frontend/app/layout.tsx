@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import SiteShell from "@/components/SiteShell";
 import { Toaster } from "react-hot-toast";
+import { ThemeProvider, themeInitScript } from "@/lib/theme";
 export const metadata: Metadata = {
   title: "TTouch Career Portal",
   description: "Build your career with TTouch",
@@ -13,11 +14,25 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: {
   children: ReactNode;
 }) {
-  return (<html lang="en">
+  // The theme attribute is set by the inline script before React hydrates.
+  return (<html lang="en" suppressHydrationWarning>
+    <head>
+      <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+    </head>
     <body>
-      <SiteShell>{children}</SiteShell>
-      <Toaster position="top-right" />
+      <ThemeProvider>
+        <SiteShell>{children}</SiteShell>
+        <Toaster
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: "rgb(var(--bg-white))",
+              color: "rgb(var(--tx-slate-900))",
+              border: "1px solid rgb(var(--bd-slate-200))",
+            },
+          }}
+        />
+      </ThemeProvider>
     </body>
   </html>);
 }
-

@@ -3,13 +3,14 @@
 import { useSession } from "@/lib/session";
 import PageHeader from "@/components/candidate/PageHeader";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
+import { ThemeCards } from "@/components/theme/ThemePicker";
 
 export default function Settings() {
   const { user } = useSession();
 
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title="Settings" description="Manage your account security." />
+      <PageHeader title="Settings" description="Manage your account, appearance and security." />
 
       <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <h2 className="text-lg font-bold text-slate-900">Account</h2>
@@ -23,6 +24,12 @@ export default function Settings() {
           For your security, your account can be signed in on one device at a time. Signing
           in somewhere else signs you out here.
         </p>
+      </section>
+
+      <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+        <h2 className="text-lg font-bold text-slate-900">Appearance</h2>
+        <p className="mb-4 mt-1 text-sm text-slate-500">Saved to your account and applied instantly.</p>
+        <ThemeCards />
       </section>
 
       <ChangePasswordForm />

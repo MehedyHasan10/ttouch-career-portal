@@ -10,6 +10,7 @@ export const TEMPLATE_KEYS = [
   "APPLICATION_REJECTED",
   "EXAM_RESULT",
   "JOB_OFFER",
+  "PASSWORD_RESET",
 ] as const;
 
 export type TemplateKey = (typeof TEMPLATE_KEYS)[number];
@@ -36,6 +37,9 @@ export const VARIABLES: Record<string, string> = {
   interview_date: "Interview date and time",
   interview_link: "Interview meeting link",
   interview_notes: "Notes for the interview",
+  user_name: "Name of the account holder",
+  reset_link: "Personal password reset link",
+  reset_expires: "When the reset link expires",
 };
 
 const APPLICATION_VARS = [
@@ -55,6 +59,9 @@ type TemplateDefinition = {
   // Sent automatically on a status change (governed by the notifications
   // switch), as opposed to an admin explicitly sending it.
   automatic: boolean;
+  // Account emails that must always go out (e.g. password reset): sent even
+  // when notifications are off, and they can't be turned off.
+  required?: boolean;
   variables: string[];
   subject: string;
   body: string;
@@ -192,6 +199,25 @@ Result: {{exam_result}}
 Our recruitment team will contact you about the next steps.
 
 Best regards,
+{{company_name}} Recruitment Team`,
+  },
+
+  PASSWORD_RESET: {
+    name: "Password reset",
+    description: "Sent when someone asks to reset their password on the sign-in page. Always sent.",
+    automatic: true,
+    required: true,
+    variables: ["user_name", "reset_link", "reset_expires", "company_name", "portal_link"],
+    subject: "Reset your {{company_name}} password",
+    body: `Hi {{user_name}},
+
+We received a request to reset the password of your {{company_name}} Careers account.
+
+Choose a new password with this link:
+{{reset_link}}
+
+The link can be used once and expires on {{reset_expires}}. If you didn't ask to reset your password, you can ignore this email — your password stays the same.
+
 {{company_name}} Recruitment Team`,
   },
 

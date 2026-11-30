@@ -37,11 +37,6 @@ export async function enqueueEmail(email: NewEmail) {
   return job;
 }
 
-/** Backwards-compatible helper for plain account emails (password reset). */
-export function mail(to: string, subject: string, text: string) {
-  return enqueueEmail({ to, subject, text, category: "account" });
-}
-
 let transportKey = "";
 let transport: Transporter | null = null;
 

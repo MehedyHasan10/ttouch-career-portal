@@ -48,7 +48,8 @@ export async function getTemplate(key: TemplateKey) {
   return {
     subject: row?.subject ?? fallback.subject,
     body: row?.body ?? fallback.body,
-    enabled: row?.enabled ?? true,
+    // Required templates can't be switched off.
+    enabled: fallback.required ? true : (row?.enabled ?? true),
   };
 }
 
@@ -75,11 +76,12 @@ export async function sendTemplate(
     text,
     html: textToHtml(text, company),
     templateKey: key,
-    category: key === "EXAM_INVITATION" ? "invitation" : "notification",
+    category: TEMPLATES[key].required ? "account" : key === "EXAM_INVITATION" ? "invitation" : "notification",
     userId: options.userId,
     examInvitationId: options.examInvitationId,
-    skipReason:
-      settings && !settings.notificationsEnabled
+    skipReason: TEMPLATES[key].required
+      ? undefined
+      : settings && !settings.notificationsEnabled
         ? "Email notifications are turned off in Email Settings"
         : !template.enabled
           ? "This email template is turned off"

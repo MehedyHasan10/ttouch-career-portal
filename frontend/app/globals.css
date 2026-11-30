@@ -84,3 +84,27 @@
     @apply text-indigo-700 underline;
   }
 }
+
+/* Smooth colour change while switching theme (lib/theme.tsx adds the class
+   briefly, so pages don't animate on first load). */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, fill 0.25s ease, stroke 0.25s ease !important;
+  transition-delay: 0s !important;
+}
+
+/* Form controls without their own background follow the theme surface. */
+@layer base {
+  input,
+  textarea,
+  select {
+    background-color: rgb(var(--bg-white));
+    color: inherit;
+  }
+  ::placeholder {
+    color: rgb(var(--tx-slate-400));
+    opacity: 1;
+  }
+}

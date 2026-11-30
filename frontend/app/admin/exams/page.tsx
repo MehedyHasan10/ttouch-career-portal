@@ -11,12 +11,14 @@ import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList
 import InviteCandidatesModal, { type InviteExam } from "@/components/admin/InviteCandidatesModal";
 import InvitationHistoryModal from "@/components/admin/InvitationHistoryModal";
 import ExamPreviewModal from "@/components/admin/ExamPreviewModal";
+import ExamSecurityModal from "@/components/admin/ExamSecurityModal";
 import {
   BookOpen,
   CalendarClock,
   CheckCircle2,
   Clock3,
   Eye,
+  ShieldCheck,
   FileQuestion,
   History,
   Plus,
@@ -107,6 +109,7 @@ export default function Page() {
   const [inviting, setInviting] = useState<{ exam: InviteExam; payload?: ExamPayload } | null>(null);
   const [history, setHistory] = useState<{ id: string; title: string } | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [securityExam, setSecurityExam] = useState<{ id: string; title: string } | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 300);
   const [sortKey, order] = sort.split(":");
@@ -592,6 +595,15 @@ export default function Page() {
                         </button>
                         <button
                           type="button"
+                          onClick={() => setSecurityExam({ id: exam.id, title: exam.title })}
+                          title="Exam security"
+                          aria-label={`Security settings of ${exam.title}`}
+                          className={`${iconButton} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}
+                        >
+                          <ShieldCheck size={17} />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setHistory({ id: exam.id, title: exam.title })}
                           title="Invitation history"
                           aria-label={`Invitation history of ${exam.title}`}
@@ -650,6 +662,8 @@ export default function Page() {
           onDone={() => void refresh()}
         />
       )}
+
+      {securityExam && <ExamSecurityModal exam={securityExam} onClose={() => setSecurityExam(null)} />}
 
       {previewId && (
         <ExamPreviewModal examId={previewId} onClose={() => setPreviewId(null)} />

@@ -33,7 +33,7 @@ export default function EmailSettingsPage() {
         </p>
       </section>
 
-      <div role="tablist" aria-label="Email settings sections" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      <div role="tablist" aria-label="Email settings sections" className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}

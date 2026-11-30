@@ -205,6 +205,7 @@ async function templateView(key: TemplateKey) {
     name: definition.name,
     description: definition.description,
     automatic: definition.automatic,
+    required: Boolean(definition.required),
     variables: definition.variables.map((name) => ({ name, description: VARIABLES[name] })),
     ...current,
     customized: Boolean(row),
@@ -246,6 +247,8 @@ router.put(
     const key = templateKey(req.params.key);
     const d = templateInput.parse(req.body);
     rejectUnknownVariables(key, d);
+    // Password reset and other required emails stay on.
+    if (TEMPLATES[key].required) d.enabled = true;
 
     await db.emailTemplate.upsert({
       where: { key },

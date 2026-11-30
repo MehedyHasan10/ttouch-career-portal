@@ -7,6 +7,8 @@ import { useAdminData } from "@/components/admin/useAdminData";
 import { useAction } from "@/components/admin/useAction";
 import AdminGate from "@/components/admin/AdminGate";
 import Pagination from "@/components/admin/Pagination";
+import ViolationReportModal from "@/components/admin/ViolationReportModal";
+import ViolationBadge from "@/components/admin/ViolationBadge";
 import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList";
 import {
   Panel,
@@ -28,6 +30,7 @@ export default function Page() {
   const list = usePagedList<any>("/admin/attempts", { search: debouncedSearch, status });
   const refresh = list.refresh;
   const action = useAction(refresh);
+  const [reportId, setReportId] = useState<string | null>(null);
 
   return (
     <AdminGate loading={loading} user={user}>
@@ -75,7 +78,12 @@ export default function Page() {
               key={attempt.id}
               title={`${attempt.user?.name || "Candidate"} — ${attempt.exam?.title || "Exam"}`}
               subtitle={`Current score: ${attempt.score ?? "Pending"}`}
-              action={<Status value={attempt.status} />}
+              action={
+                <div className="flex flex-wrap items-center gap-2">
+                  <ViolationBadge attempt={attempt} onOpen={() => setReportId(attempt.id)} />
+                  <Status value={attempt.status} />
+                </div>
+              }
             >
               {(attempt.answers || []).map((answer: any) => (
                 <div
@@ -155,6 +163,7 @@ export default function Page() {
           />
         </div>
       </div>
+      {reportId && <ViolationReportModal attemptId={reportId} onClose={() => setReportId(null)} />}
     </AdminGate>
   );
 }

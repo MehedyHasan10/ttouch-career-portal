@@ -10,6 +10,7 @@ import {
   z,
 } from "../core/shared.js";
 import { shiftList } from "../core/shifts.js";
+import { notifyJobPublished } from "../core/notifications.js";
 import {
   isPaged,
   pageParams,
@@ -228,6 +229,8 @@ router.post(
       },
     });
 
+    if (job.status === "PUBLISHED") await notifyJobPublished(job);
+
     return res.status(201).json({
       success: true,
       message: "Job created successfully",
@@ -323,6 +326,10 @@ router.patch(
         department: true,
       },
     });
+
+    // Announce a job the first time it goes live.
+    if (updatedJob.status === "PUBLISHED" && existingJob.status !== "PUBLISHED")
+      await notifyJobPublished(updatedJob);
 
     return res.status(200).json(updatedJob);
   }),

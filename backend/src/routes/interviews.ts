@@ -42,6 +42,17 @@ import {
 import { HttpError } from "../core/errors.js";
 import { audit } from "../core/audit.js";
 import { linkUserPhotos } from "../core/photos.js";
+import { notifyUsers } from "../core/notifications.js";
+
+/** In-app notice to the candidate about their interview. */
+function notifyInterview(userId: string, job: string, at: Date, meetingUrl?: string | null) {
+  return notifyUsers([userId], {
+    type: "INTERVIEW",
+    title: "Interview scheduled",
+    body: `Your interview for ${job} is on ${formatDateTime(at)}.${meetingUrl ? " Use the link to join." : ""}`,
+    link: meetingUrl || "/dashboard",
+  });
+}
 
 const router = Router();
 
@@ -80,6 +91,12 @@ router.post(
         status: "INTERVIEW",
       },
     });
+
+    const scheduledFor = await db.application.findUnique({
+      where: { id: d.applicationId },
+      select: { userId: true, job: { select: { title: true } } },
+    });
+    if (scheduledFor) await notifyInterview(scheduledFor.userId, scheduledFor.job.title, d.scheduledAt, d.meetingUrl);
 
     await notifyApplication("INTERVIEW_INVITATION", d.applicationId, {
       interview_date: formatDateTime(d.scheduledAt),
@@ -375,6 +392,7 @@ router.post(
           },
         });
         await db.interview.update({ where: { id: interview.id }, data: { emailJobId: job.id } });
+        await notifyInterview(found.application.user.id, found.vars.job_title, scheduledAt, d.meetingUrl);
       } catch (error) {
         console.error(`[interviews] could not queue the invitation for ${applicationId}`, error);
       }

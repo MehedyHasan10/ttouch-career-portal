@@ -3,6 +3,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    // Machine-readable reason from the API, e.g. EXAM_ENDED.
+    public code?: string,
   ) {
     super(message);
   }
@@ -51,6 +53,7 @@ export async function request<T = any>(
     throw new ApiError(
       data?.message || `Request failed (HTTP ${response.status})`,
       response.status,
+      typeof data?.code === "string" ? data.code : undefined,
     );
   }
   if (!contentType.includes("application/json")) {

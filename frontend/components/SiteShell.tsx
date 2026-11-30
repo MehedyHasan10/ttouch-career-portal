@@ -23,6 +23,11 @@ function Shell({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
+  // The exam runs on its own screen without the site header and footer.
+  if (matches(pathname, "/exam")) {
+    return <>{children}</>;
+  }
+
   // Wait for the session on shared pages so they mount once, in the right layout.
   const shared = SHARED_ROUTES.some((base) => matches(pathname, base));
 

@@ -1,788 +1,884 @@
-
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-} from "react";
-import { useParams, useRouter } from "next/navigation";
-import { request } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import toast from "react-hot-toast";
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  EyeOff,
   FileText,
-  Send,
-  ShieldAlert,
+  Loader2,
+  Maximize,
+  MonitorSmartphone,
   Save,
+  Send,
+  ShieldCheck,
+  WifiOff,
 } from "lucide-react";
+import { ApiError, request } from "@/lib/api";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import Watermark from "@/components/exam/Watermark";
+import {
+  enterFullscreen,
+  exitFullscreen,
+  fullscreenSupported,
+  isTouchDevice,
+  useExamGuards,
+  type ExamPolicy,
+  type GuardEvent,
+} from "@/components/exam/useExamGuards";
 
-type Answer = {
-  selectedOption?: number;
-  textAnswer?: string;
-};
-
-type Question = {
-  id: string;
-  prompt: string;
-  type: string;
-  marks: number;
-  options?: string[];
-};
-
-type ExamData = {
+type Info = {
   title: string;
-  startedAt: string;
   durationMinutes: number;
+  questionCount: number;
+  totalMarks: number;
+  instructions: string | null;
+  status: "NOT_STARTED" | "IN_PROGRESS" | "SUBMITTED";
+  submitReason: "MANUAL" | "TIME_EXPIRED" | "VIOLATIONS" | null;
+  remainingMs: number | null;
+  violationCount: number;
+  policy: ExamPolicy;
+  device: { type: string; allowed: boolean };
+  candidate: { name: string; email: string; reference: string };
+};
+
+type Question = { id: string; prompt: string; type: "MCQ" | "DESCRIPTIVE"; options: string[] | null; marks: number };
+type Answer = { selectedOption?: number | null; textAnswer?: string };
+type StartResponse = {
+  sessionId: string;
+  remainingMs: number;
+  violationCount: number;
   questions: Question[];
+  answers: { questionId: string; selectedOption: number | null; textAnswer: string | null }[];
+};
+type Phase = "loading" | "intro" | "running" | "ended" | "replaced" | "error";
+type EndReason = "MANUAL" | "TIME_EXPIRED" | "VIOLATIONS";
+
+const HEARTBEAT_MS = 20_000;
+const AUTOSAVE_DELAY_MS = 2_500;
+const COUNTED: GuardEvent[] = ["TAB_HIDDEN", "WINDOW_BLUR", "FULLSCREEN_EXIT", "SCREENSHOT_KEY"];
+
+const END_MESSAGES: Record<EndReason, { title: string; body: string }> = {
+  MANUAL: { title: "Exam submitted", body: "Your answers were submitted successfully. Thank you!" },
+  TIME_EXPIRED: { title: "Time is up", body: "Your time ran out, so your saved answers were submitted automatically." },
+  VIOLATIONS: {
+    title: "Exam submitted automatically",
+    body: "Your exam was submitted because the number of allowed violations was exceeded. The recruitment team can see the activity report.",
+  },
 };
 
-type SavedAnswer = {
-  questionId: string;
-  selectedOption?: number | null;
-  textAnswer?: string | null;
-};
+// Per-tab session id (survives refresh, not other tabs) and a local copy of
+// unsaved answers (survives refresh and lost connections).
+const sessionKey = (token: string) => `ttouch-exam-session:${token.slice(0, 24)}`;
+const backupKey = (token: string) => `ttouch-exam-answers:${token.slice(0, 24)}`;
 
-type ActivityEvent = {
-  type: string;
-  at: string;
-  hidden?: boolean;
-};
-
-const AUTOSAVE_INTERVAL = 12000;
-
-export default function Exam() {
-  const params = useParams();
-  const router = useRouter();
-
-  const token = params.token as string;
-
-  const [exam, setExam] = useState<ExamData | null>(null);
-  const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [remaining, setRemaining] = useState(0);
-  const [currentQuestion, setCurrentQuestion] = useState(0);
-
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveStatus, setSaveStatus] = useState<
-    "idle" | "saved" | "error"
-  >("idle");
-  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
-  const [loadError, setLoadError] = useState("");
-
-  const activityRef = useRef<ActivityEvent[]>([]);
-  const answersRef = useRef<Record<string, Answer>>({});
-  const deadlineRef = useRef<number | null>(null);
-  const submittingRef = useRef(false);
-  const saveInFlightRef = useRef(false);
-  const hasChangesRef = useRef(false);
-
-  const updateAnswers = useCallback(
-    (questionId: string, answer: Answer) => {
-      answersRef.current = {
-        ...answersRef.current,
-        [questionId]: answer,
-      };
-
-      setAnswers(answersRef.current);
-      hasChangesRef.current = true;
-      setSaveStatus("idle");
-    },
-    []
-  );
-
-  useEffect(() => {
-    let active = true;
-
-    async function loadExam() {
-      try {
-        setLoading(true);
-        setLoadError("");
-
-        const data = await request<ExamData>(
-          `/exam/${encodeURIComponent(token)}`
-        );
-
-        if (!active) return;
-
-        const deadline =
-          new Date(data.startedAt).getTime() +
-          data.durationMinutes * 60 * 1000;
-
-        if (!Number.isFinite(deadline)) {
-          throw new Error("Invalid exam timing information");
-        }
-
-        deadlineRef.current = deadline;
-        setExam(data);
-        setRemaining(
-          Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
-        );
-
-        try {
-          const saved = await request<SavedAnswer[]>(
-            `/exam/${encodeURIComponent(token)}/saved`
-          );
-
-          if (!active) return;
-
-          const restored: Record<string, Answer> = {};
-
-          for (const item of saved) {
-            restored[item.questionId] = {
-              selectedOption: item.selectedOption ?? undefined,
-              textAnswer: item.textAnswer ?? undefined,
-            };
-          }
-
-          answersRef.current = restored;
-          setAnswers(restored);
-          hasChangesRef.current = false;
-          setSaveStatus("saved");
-        } catch {
-          if (active) {
-            toast.error("Saved answers could not be restored");
-          }
-        }
-      } catch (error) {
-        if (!active) return;
-
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Unable to load examination";
-
-        setLoadError(message);
-        toast.error(message);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-
-    void loadExam();
-
-    return () => {
-      active = false;
-    };
-  }, [token]);
-
-  useEffect(() => {
-    if (!exam) return;
-
-    const record = (
-      type: string,
-      extra?: Partial<ActivityEvent>
-    ) => {
-      activityRef.current.push({
-        type,
-        at: new Date().toISOString(),
-        ...extra,
-      });
-    };
-
-    const onVisibilityChange = () => {
-      record("visibility_change", {
-        hidden: document.hidden,
-      });
-    };
-
-    const onBlur = () => {
-      record("window_blur");
-    };
-
-    const onBlockedAction = (event: Event) => {
-      event.preventDefault();
-      record("blocked_copy_or_context");
-    };
-
-    document.addEventListener(
-      "visibilitychange",
-      onVisibilityChange
-    );
-    window.addEventListener("blur", onBlur);
-    document.addEventListener("copy", onBlockedAction);
-    document.addEventListener("cut", onBlockedAction);
-    document.addEventListener("contextmenu", onBlockedAction);
-
-    return () => {
-      document.removeEventListener(
-        "visibilitychange",
-        onVisibilityChange
-      );
-      window.removeEventListener("blur", onBlur);
-      document.removeEventListener("copy", onBlockedAction);
-      document.removeEventListener("cut", onBlockedAction);
-      document.removeEventListener(
-        "contextmenu",
-        onBlockedAction
-      );
-    };
-  }, [exam]);
-
-  const buildAnswerPayload = useCallback(
-    (data: ExamData) =>
-      data.questions.map((question) => ({
-        questionId: question.id,
-        ...answersRef.current[question.id],
-      })),
-    []
-  );
-
-  const autosave = useCallback(async () => {
-    if (
-      !exam ||
-      !hasChangesRef.current ||
-      submittingRef.current ||
-      saveInFlightRef.current
-    ) {
-      return;
-    }
-
-    saveInFlightRef.current = true;
-    setSaving(true);
-
-    const snapshot = answersRef.current;
-
+const storage = {
+  get(store: Storage | undefined, key: string) {
     try {
-      await request(
-        `/exam/${encodeURIComponent(token)}/autosave`,
-        {
-          method: "PUT",
-          body: JSON.stringify({
-            answers: buildAnswerPayload(exam),
-            activityLog: activityRef.current.slice(-500),
-          }),
-        }
-      );
-
-      if (answersRef.current === snapshot) {
-        hasChangesRef.current = false;
-        setSaveStatus("saved");
-      }
+      return store?.getItem(key) ?? null;
     } catch {
-      setSaveStatus("error");
-    } finally {
-      saveInFlightRef.current = false;
-      setSaving(false);
+      return null;
     }
-  }, [exam, token, buildAnswerPayload]);
-
-  useEffect(() => {
-    if (!exam) return;
-
-    const timer = window.setInterval(() => {
-      void autosave();
-    }, AUTOSAVE_INTERVAL);
-
-    return () => window.clearInterval(timer);
-  }, [exam, autosave]);
-
-  useEffect(() => {
-    if (!exam || deadlineRef.current === null) return;
-
-    const updateTime = () => {
-      const seconds = Math.max(
-        0,
-        Math.ceil(
-          (deadlineRef.current! - Date.now()) / 1000
-        )
-      );
-
-      setRemaining(seconds);
-    };
-
-    updateTime();
-
-    const timer = window.setInterval(updateTime, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [exam]);
-
-  async function submitExam() {
-    if (!exam || submittingRef.current) return;
-
-    submittingRef.current = true;
-    setBusy(true);
-    setShowSubmitConfirm(false);
-
+  },
+  set(store: Storage | undefined, key: string, value: string) {
     try {
-      await request(
-        `/exam/${encodeURIComponent(token)}/submit`,
-        {
-          method: "POST",
-          body: JSON.stringify({
-            answers: buildAnswerPayload(exam),
-            activityLog: activityRef.current,
-          }),
+      store?.setItem(key, value);
+    } catch {
+      // Private mode or full storage: the server copy still applies.
+    }
+  },
+  remove(store: Storage | undefined, key: string) {
+    try {
+      store?.removeItem(key);
+    } catch {
+      // Ignore.
+    }
+  },
+};
+
+const isAnswered = (q: Question, a?: Answer) =>
+  q.type === "MCQ" ? a?.selectedOption !== undefined && a?.selectedOption !== null : Boolean(a?.textAnswer?.trim());
+
+const formatClock = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return `${h ? `${h}:` : ""}${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+};
+
+export default function ExamPage() {
+  const token = String(useParams().token);
+  const [phase, setPhase] = useState<Phase>("loading");
+  const [info, setInfo] = useState<Info | null>(null);
+  const [error, setError] = useState("");
+  const [endReason, setEndReason] = useState<EndReason>("MANUAL");
+  const [agreed, setAgreed] = useState(false);
+  const [starting, setStarting] = useState(false);
+
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [answers, setAnswers] = useState<Record<string, Answer>>({});
+  const [current, setCurrent] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  const [violations, setViolations] = useState(0);
+  const [warning, setWarning] = useState<{ count: number } | null>(null);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [online, setOnline] = useState(true);
+
+  const sessionRef = useRef<string | null>(null);
+  const deadlineRef = useRef(0); // performance.now() timestamp of the deadline
+  const answersRef = useRef<Record<string, Answer>>({});
+  const dirtyRef = useRef(false);
+  const savingRef = useRef(false);
+  const submittingRef = useRef(false);
+  const pendingEvents = useRef<{ type: GuardEvent | "OFFLINE"; details?: Record<string, string | number | boolean> }[]>([]);
+  const offlineSince = useRef<number | null>(null);
+  const saveTimer = useRef<number | null>(null);
+  const lastAutoSubmit = useRef(0);
+
+  const policy = info?.policy ?? null;
+  const running = phase === "running";
+  const touch = useMemo(() => (typeof window === "undefined" ? false : isTouchDevice()), []);
+  const canFullscreen = useMemo(() => (typeof window === "undefined" ? false : fullscreenSupported()), []);
+
+  // --- Server calls ---------------------------------------------------------
+
+  const examCall = useCallback(
+    <T,>(path: string, init: RequestInit = {}) =>
+      request<T>(`/exam/${encodeURIComponent(token)}${path}`, {
+        ...init,
+        headers: { ...(sessionRef.current ? { "x-exam-session": sessionRef.current } : {}), ...init.headers },
+      }),
+    [token],
+  );
+
+  const end = useCallback(
+    (reason: EndReason) => {
+      setEndReason(reason);
+      setPhase("ended");
+      setWarning(null);
+      setConfirmSubmit(false);
+      storage.remove(globalThis.localStorage, backupKey(token));
+      storage.remove(globalThis.sessionStorage, sessionKey(token));
+      void exitFullscreen();
+    },
+    [token],
+  );
+
+  /** Reacts to the API saying the exam ended or moved to another session. */
+  const handleExamError = useCallback(
+    async (err: unknown) => {
+      if (!(err instanceof ApiError)) return false;
+      if (err.code === "EXAM_SESSION_REPLACED") {
+        setPhase("replaced");
+        void exitFullscreen();
+        return true;
+      }
+      if (err.code === "EXAM_ENDED") {
+        try {
+          const latest = await request<Info>(`/exam/${encodeURIComponent(token)}`);
+          end(latest.submitReason ?? "MANUAL");
+        } catch {
+          end("MANUAL");
         }
+        return true;
+      }
+      return false;
+    },
+    [end, token],
+  );
+
+  const loadInfo = useCallback(async () => {
+    try {
+      const data = await request<Info>(`/exam/${encodeURIComponent(token)}`);
+      setInfo(data);
+      if (data.status === "SUBMITTED") end(data.submitReason ?? "MANUAL");
+      else setPhase("intro");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to open this exam");
+      setPhase("error");
+    }
+  }, [end, token]);
+
+  useEffect(() => {
+    void loadInfo();
+  }, [loadInfo]);
+
+  const syncClock = (remainingMs: number) => {
+    const next = performance.now() + remainingMs;
+    // Small differences are network latency, not drift.
+    if (Math.abs(next - deadlineRef.current) > 2000) deadlineRef.current = next;
+  };
+
+  // --- Answers --------------------------------------------------------------
+
+  const answerPayload = () =>
+    questions
+      .filter((q) => answersRef.current[q.id])
+      .map((q) =>
+        q.type === "MCQ"
+          ? { questionId: q.id, selectedOption: answersRef.current[q.id]?.selectedOption ?? null }
+          : { questionId: q.id, textAnswer: answersRef.current[q.id]?.textAnswer ?? "" },
       );
 
-      toast.success("Exam submitted successfully");
-      router.replace("/dashboard");
-    } catch (error) {
-      submittingRef.current = false;
-
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Unable to submit examination"
-      );
+  const saveNow = useCallback(async () => {
+    if (!dirtyRef.current || savingRef.current || submittingRef.current || !sessionRef.current) return;
+    savingRef.current = true;
+    setSaveState("saving");
+    const snapshot = answersRef.current;
+    try {
+      const result = await examCall<{ remainingMs: number }>("/autosave", {
+        method: "PUT",
+        body: JSON.stringify({ answers: answerPayload() }),
+      });
+      syncClock(result.remainingMs);
+      if (answersRef.current === snapshot) {
+        dirtyRef.current = false;
+        storage.remove(globalThis.localStorage, backupKey(token));
+      }
+      setSaveState("saved");
+    } catch (err) {
+      if (!(await handleExamError(err))) setSaveState("error");
     } finally {
-      setBusy(false);
+      savingRef.current = false;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [examCall, handleExamError, token, questions]);
+
+  function setAnswer(questionId: string, answer: Answer) {
+    answersRef.current = { ...answersRef.current, [questionId]: answer };
+    setAnswers(answersRef.current);
+    dirtyRef.current = true;
+    setSaveState("idle");
+    storage.set(globalThis.localStorage, backupKey(token), JSON.stringify(answersRef.current));
+    if (saveTimer.current) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => void saveNow(), AUTOSAVE_DELAY_MS);
+  }
+
+  // --- Start / resume ---------------------------------------------------------
+
+  async function start() {
+    if (!info || starting) return;
+    setStarting(true);
+    // Full screen needs this click; ask before anything slow happens.
+    if (info.policy.requireFullscreen) await enterFullscreen();
+    try {
+      const resumeSessionId = storage.get(globalThis.sessionStorage, sessionKey(token)) ?? undefined;
+      const data = await request<StartResponse>(`/exam/${encodeURIComponent(token)}/start`, {
+        method: "POST",
+        body: JSON.stringify({ resumeSessionId }),
+      });
+      sessionRef.current = data.sessionId;
+      storage.set(globalThis.sessionStorage, sessionKey(token), data.sessionId);
+
+      const restored: Record<string, Answer> = {};
+      for (const a of data.answers)
+        restored[a.questionId] = { selectedOption: a.selectedOption ?? undefined, textAnswer: a.textAnswer ?? undefined };
+      // Answers typed while offline (or before a refresh) win over the server copy.
+      const backup = storage.get(globalThis.localStorage, backupKey(token));
+      let hadBackup = false;
+      if (backup) {
+        try {
+          Object.assign(restored, JSON.parse(backup));
+          hadBackup = true;
+        } catch {
+          storage.remove(globalThis.localStorage, backupKey(token));
+        }
+      }
+
+      answersRef.current = restored;
+      setAnswers(restored);
+      setQuestions(data.questions);
+      setViolations(data.violationCount);
+      deadlineRef.current = performance.now() + data.remainingMs;
+      setRemaining(data.remainingMs);
+      dirtyRef.current = hadBackup;
+      setSaveState(hadBackup ? "idle" : "saved");
+      setPhase("running");
+      if (data.violationCount > (info.violationCount ?? 0))
+        setWarning({ count: data.violationCount }); // opened while another session was active
+    } catch (err) {
+      if (!(await handleExamError(err))) {
+        toast.error(err instanceof Error ? err.message : "Unable to start the exam");
+        void exitFullscreen();
+      }
+    } finally {
+      setStarting(false);
     }
   }
 
-  const questions = exam?.questions ?? [];
-  const question = questions[currentQuestion];
+  // --- Submission -------------------------------------------------------------
 
-  const answeredCount = questions.filter((q) => {
-    const answer = answers[q.id];
+  const submit = useCallback(
+    async (automatic: boolean) => {
+      if (submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
+      setConfirmSubmit(false);
+      try {
+        const result = await examCall<{ late: boolean }>("/submit", {
+          method: "POST",
+          body: JSON.stringify({ answers: answerPayload() }),
+        });
+        end(result.late || automatic ? "TIME_EXPIRED" : "MANUAL");
+      } catch (err) {
+        submittingRef.current = false;
+        setSubmitting(false);
+        if (await handleExamError(err)) return;
+        toast.error(
+          navigator.onLine ? (err instanceof Error ? err.message : "Unable to submit") : "You're offline. We'll submit as soon as you reconnect.",
+        );
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [end, examCall, handleExamError, questions],
+  );
 
-    if (!answer) return false;
+  // --- Violations ---------------------------------------------------------------
 
-    if (q.type === "MCQ") {
-      return answer.selectedOption !== undefined;
+  const sendEvent = useCallback(
+    async (type: GuardEvent | "OFFLINE", details?: Record<string, string | number | boolean>) => {
+      try {
+        const result = await examCall<{ violationCount: number; autoSubmitted: boolean }>("/violations", {
+          method: "POST",
+          body: JSON.stringify({ type, details }),
+        });
+        if (result.autoSubmitted) return end("VIOLATIONS");
+        setViolations((previous) => {
+          if (result.violationCount > previous && COUNTED.includes(type as GuardEvent))
+            setWarning({ count: result.violationCount });
+          return result.violationCount;
+        });
+      } catch (err) {
+        if (await handleExamError(err)) return;
+        // Offline: report once the connection is back.
+        pendingEvents.current.push({ type, details });
+      }
+    },
+    [end, examCall, handleExamError],
+  );
+
+  const guards = useExamGuards({
+    active: running,
+    policy,
+    onEvent: (type, details) => void sendEvent(type, details),
+  });
+
+  // --- Timers, heartbeat, connectivity --------------------------------------------
+
+  useEffect(() => {
+    if (!running) return;
+    const tick = window.setInterval(() => {
+      const left = Math.max(0, deadlineRef.current - performance.now());
+      setRemaining(left);
+      // Time is up: submit, retrying every 10 s (reconnecting also submits).
+      if (left <= 0 && navigator.onLine && Date.now() - lastAutoSubmit.current > 10_000) {
+        lastAutoSubmit.current = Date.now();
+        void submit(true);
+      }
+    }, 1000);
+    const autosave = window.setInterval(() => void saveNow(), 15_000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearInterval(autosave);
+    };
+  }, [running, saveNow, submit]);
+
+  const heartbeat = useCallback(async () => {
+    if (!sessionRef.current || submittingRef.current) return;
+    try {
+      const result = await examCall<{ remainingMs: number; violationCount: number }>("/heartbeat", { method: "POST" });
+      syncClock(result.remainingMs);
+      setViolations(result.violationCount);
+    } catch (err) {
+      await handleExamError(err);
     }
+  }, [examCall, handleExamError]);
 
-    return Boolean(answer.textAnswer?.trim());
-  }).length;
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void heartbeat(), HEARTBEAT_MS);
+    // Phones pause timers in the background; resync when visible again.
+    const onVisible = () => !document.hidden && void heartbeat();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [running, heartbeat]);
 
-  const totalQuestions = questions.length;
-  const unansweredCount = totalQuestions - answeredCount;
+  useEffect(() => {
+    if (!running) return;
+    setOnline(navigator.onLine);
+    const onOffline = () => {
+      setOnline(false);
+      offlineSince.current = Date.now();
+    };
+    const onOnline = () => {
+      setOnline(true);
+      const queued = pendingEvents.current.splice(0);
+      if (offlineSince.current)
+        queued.push({ type: "OFFLINE", details: { seconds: Math.round((Date.now() - offlineSince.current) / 1000) } });
+      offlineSince.current = null;
+      void (async () => {
+        await heartbeat();
+        await saveNow();
+        for (const event of queued) await sendEvent(event.type, event.details);
+        if (deadlineRef.current - performance.now() <= 0) void submit(true);
+      })();
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    // Leaving or refreshing asks for confirmation.
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("beforeunload", onBeforeUnload);
+    };
+  }, [running, heartbeat, saveNow, sendEvent, submit]);
 
-  const progress =
-    totalQuestions > 0
-      ? Math.round((answeredCount / totalQuestions) * 100)
-      : 0;
+  // --- Render -----------------------------------------------------------------------
 
-  const minutes = Math.floor(remaining / 60);
-  const seconds = remaining % 60;
-  const expired = remaining <= 0;
+  const question = questions[current];
+  const answeredCount = questions.filter((q) => isAnswered(q, answers[q.id])).length;
+  const promptHtml = useMemo(() => (question ? sanitizeHtml(question.prompt) : ""), [question]);
+  const needsFullscreen = Boolean(policy?.requireFullscreen && canFullscreen && !guards.fullscreen);
+  const contentHidden =
+    running &&
+    (guards.hidden ||
+      guards.flash ||
+      needsFullscreen ||
+      (!touch && guards.blurred && Boolean(policy?.screenshotDeterrence || policy?.detectTabSwitch)));
 
-  if (loading) {
+  if (phase === "loading")
     return (
-      <div className="mx-auto max-w-5xl space-y-5 py-10">
-        <div className="h-32 animate-pulse rounded-2xl bg-slate-200" />
-        <div className="h-80 animate-pulse rounded-2xl bg-slate-100" />
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
+        <Loader2 size={18} className="mr-2 animate-spin" /> Loading exam…
       </div>
+    );
+
+  if (phase === "error" || !info)
+    return (
+      <Centered>
+        <AlertCircle size={36} className="mx-auto text-rose-600" />
+        <h1 className="mt-4 text-xl font-bold text-slate-900">Unable to open this exam</h1>
+        <p className="mt-2 text-sm text-slate-600">{error || "The exam is unavailable."}</p>
+        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">
+          Go to dashboard
+        </Link>
+      </Centered>
+    );
+
+  if (phase === "ended") {
+    const message = END_MESSAGES[endReason];
+    return (
+      <Centered>
+        {endReason === "MANUAL" ? (
+          <CheckCircle2 size={40} className="mx-auto text-emerald-600" />
+        ) : (
+          <AlertTriangle size={40} className="mx-auto text-amber-500" />
+        )}
+        <h1 className="mt-4 text-2xl font-bold text-slate-900">{message.title}</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">{message.body}</p>
+        <p className="mt-1 text-sm text-slate-500">{info.title}</p>
+        <Link href="/dashboard" className="mt-6 inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">
+          Go to dashboard
+        </Link>
+      </Centered>
     );
   }
 
-  if (loadError || !exam) {
+  if (phase === "replaced")
     return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
-        <AlertCircle
-          size={34}
-          className="mx-auto text-rose-600"
-        />
-        <h1 className="mt-4 text-xl font-bold text-rose-900">
-          Unable to open examination
-        </h1>
-        <p className="mt-3 text-sm text-rose-700">
-          {loadError || "Exam information is unavailable."}
+      <Centered>
+        <MonitorSmartphone size={40} className="mx-auto text-amber-500" />
+        <h1 className="mt-4 text-xl font-bold text-slate-900">Exam opened somewhere else</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">
+          This exam is now open in another window or on another device. Only one session can be active at a time, and
+          opening a second one is recorded as a violation.
         </p>
-      </div>
-    );
-  }
-
-  return (
-    <main className="mx-auto max-w-6xl space-y-6 pb-12">
-      {/* EXAM HEADER */}
-      <section className="sticky top-2 z-20 rounded-2xl border border-slate-200 bg-white p-5 shadow-lg md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-5">
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-indigo-700">
-              <BookOpen size={15} />
-              TTouch Online Assessment
-            </div>
-
-            <h1 className="text-xl font-bold text-slate-900 md:text-2xl">
-              {exam.title}
-            </h1>
-
-            <p className="mt-2 text-xs text-slate-500">
-              {totalQuestions} questions · {exam.durationMinutes} minutes
-            </p>
-          </div>
-
-          <div
-            className={`flex items-center gap-3 rounded-xl px-5 py-3 ${
-              remaining <= 300
-                ? "bg-rose-50 text-rose-700"
-                : "bg-indigo-50 text-indigo-700"
-            }`}
+        <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+          <button
+            type="button"
+            onClick={() => {
+              storage.remove(globalThis.sessionStorage, sessionKey(token));
+              sessionRef.current = null;
+              setPhase("intro");
+            }}
+            className="rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white"
           >
-            <Clock3 size={22} />
-            <div>
-              <p className="text-xs font-semibold">
-                Time Remaining
-              </p>
-
-              <p className="text-2xl font-extrabold tabular-nums">
-                {String(minutes).padStart(2, "0")}:
-                {String(seconds).padStart(2, "0")}
-              </p>
-            </div>
-          </div>
+            Continue on this device
+          </button>
+          <Link href="/dashboard" className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700">
+            Go to dashboard
+          </Link>
         </div>
+      </Centered>
+    );
 
-        <div className="mt-5">
-          <div className="mb-2 flex justify-between text-xs font-semibold text-slate-600">
-            <span>
-              {answeredCount} of {totalQuestions} answered
-            </span>
-            <span>{progress}%</span>
-          </div>
+  if (phase === "intro") {
+    const resuming = info.status === "IN_PROGRESS";
+    const rules = [
+      policy?.requireFullscreen &&
+        (canFullscreen
+          ? "The exam runs in full screen. Leaving full screen is recorded."
+          : "Full screen isn't supported on this browser; leaving the exam is still recorded."),
+      policy?.detectTabSwitch && "Switching tabs, windows or apps is recorded.",
+      policy?.copyPasteProtection && "Copy, paste and drag-and-drop are disabled — type your answers yourself.",
+      policy?.contextMenuProtection && "Right-click and long-press menus are disabled.",
+      policy?.screenshotDeterrence && "Questions are hidden when the exam loses focus, and screenshot keys are recorded.",
+      policy?.watermark && "Your name, ID and the time are shown faintly across the screen.",
+      "Only one window or device can have the exam open at a time.",
+      policy?.autoSubmit
+        ? `After ${policy.maxViolations} allowed violation${policy.maxViolations === 1 ? "" : "s"}, the next one submits your exam automatically.`
+        : "Violations are recorded and shared with the recruitment team.",
+      "Answers are saved automatically, also if your connection drops. The timer keeps running on the server.",
+    ].filter(Boolean) as string[];
 
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className="h-full rounded-full bg-indigo-600 transition-all"
-              style={{ width: `${progress}%` }}
-            />
-          </div>
-        </div>
-      </section>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_280px]">
-        {/* QUESTION PANEL */}
-        <div className="space-y-5">
-          {expired && (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-5"
-            >
-              <div className="flex items-center gap-2 font-bold text-rose-800">
-                <AlertCircle size={19} />
-                Exam time has expired
-              </div>
-
-              <p className="mt-2 text-sm text-rose-700">
-                Your time has ended. Submit your current
-                answers to complete the examination.
+    return (
+      <div className="min-h-screen bg-slate-50 px-4 py-8 sm:py-12">
+        <div className="mx-auto max-w-2xl space-y-5">
+          <section className="rounded-3xl bg-slate-950 p-6 text-white sm:p-8">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-indigo-300">
+              <BookOpen size={15} /> TTouch Online Assessment
+            </p>
+            <h1 className="mt-3 text-2xl font-bold sm:text-3xl">{info.title}</h1>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">
+              <span className="inline-flex items-center gap-1"><Clock3 size={15} /> {info.durationMinutes} minutes</span>
+              <span>{info.questionCount} questions</span>
+              <span>{info.totalMarks} marks</span>
+            </p>
+            {resuming && info.remainingMs !== null && (
+              <p className="mt-4 rounded-xl bg-white/10 px-4 py-3 text-sm">
+                You already started this exam. <strong>{formatClock(info.remainingMs)}</strong> remaining — the timer kept running.
               </p>
+            )}
+          </section>
 
-              <button
-                type="button"
-                onClick={() => void submitExam()}
-                disabled={busy}
-                className="mt-4 rounded-xl bg-rose-700 px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {busy ? "Submitting..." : "Submit Exam"}
-              </button>
-            </div>
-          )}
-
-          {question && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-              <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                <span className="rounded-full bg-indigo-50 px-4 py-2 text-xs font-bold text-indigo-700">
-                  Question {currentQuestion + 1} of {totalQuestions}
-                </span>
-
-                <span className="text-sm font-semibold text-slate-500">
-                  {question.marks} marks
-                </span>
-              </div>
-
-              <h2 className="mb-7 whitespace-pre-wrap text-xl font-bold leading-8 text-slate-900">
-                {question.prompt}
-              </h2>
-
-              {question.type === "MCQ" ? (
-                <div className="space-y-3">
-                  {(question.options ?? []).map(
-                    (option, index) => {
-                      const selected =
-                        answers[question.id]?.selectedOption ===
-                        index;
-
-                      return (
-                        <label
-                          key={index}
-                          className={`flex cursor-pointer items-center gap-4 rounded-xl border p-4 transition ${
-                            selected
-                              ? "border-indigo-500 bg-indigo-50"
-                              : "border-slate-200 hover:border-indigo-300"
-                          } ${
-                            expired
-                              ? "pointer-events-none opacity-70"
-                              : ""
-                          }`}
-                        >
-                          <input
-                            type="radio"
-                            name={question.id}
-                            checked={selected}
-                            disabled={expired || busy}
-                            onChange={() =>
-                              updateAnswers(question.id, {
-                                selectedOption: index,
-                              })
-                            }
-                            className="h-4 w-4 accent-indigo-700"
-                          />
-
-                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white text-xs font-bold text-slate-600">
-                            {String.fromCharCode(65 + index)}
-                          </span>
-
-                          <span className="text-sm leading-6 text-slate-700">
-                            {option}
-                          </span>
-                        </label>
-                      );
-                    }
-                  )}
-                </div>
-              ) : (
-                <textarea
-                  rows={10}
-                  value={
-                    answers[question.id]?.textAnswer ?? ""
-                  }
-                  onChange={(event) =>
-                    updateAnswers(question.id, {
-                      textAnswer: event.target.value,
-                    })
-                  }
-                  disabled={expired || busy}
-                  placeholder="Write your answer here..."
-                  className="w-full resize-y rounded-xl border border-slate-200 p-4 text-sm leading-7 text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50 disabled:bg-slate-50"
-                />
-              )}
-
-              <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-6">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setCurrentQuestion((value) =>
-                      Math.max(0, value - 1)
-                    )
-                  }
-                  disabled={currentQuestion === 0}
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <ChevronLeft size={17} />
-                  Previous
-                </button>
-
-                {currentQuestion < totalQuestions - 1 ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setCurrentQuestion((value) =>
-                        Math.min(totalQuestions - 1, value + 1)
-                      )
-                    }
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-800"
-                  >
-                    Next Question
-                    <ChevronRight size={17} />
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setShowSubmitConfirm(true)
-                    }
-                    disabled={expired || busy}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
-                  >
-                    <Send size={17} />
-                    Finish Exam
-                  </button>
-                )}
-              </div>
+          {info.instructions && (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <h2 className="text-sm font-bold uppercase tracking-wide text-slate-500">Instructions</h2>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">{info.instructions}</p>
             </section>
           )}
 
-          <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-500">
-            <Save size={16} />
-            {saving
-              ? "Saving answers..."
-              : saveStatus === "saved"
-              ? "Your latest answers were saved."
-              : saveStatus === "error"
-              ? "Autosave failed. Your answers remain in this browser session."
-              : "Answers autosave every 12 seconds."}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+            <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-slate-500">
+              <ShieldCheck size={16} /> Exam rules
+            </h2>
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700">
+              {rules.map((rule) => (
+                <li key={rule} className="flex gap-2">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                  {rule}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {!info.device.allowed ? (
+            <p className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+              <MonitorSmartphone size={18} className="mt-0.5 shrink-0" />
+              This exam can&apos;t be taken on a {info.device.type.toLowerCase()} device. Please open the link on an allowed device.
+            </p>
+          ) : (
+            <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              <label className="flex items-start gap-3 text-sm text-slate-700">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 accent-indigo-600" />
+                I have read the rules and will complete the exam myself without leaving this screen.
+              </label>
+              <button
+                type="button"
+                disabled={!agreed || starting}
+                onClick={() => void start()}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {starting ? <Loader2 size={17} className="animate-spin" /> : policy?.requireFullscreen && canFullscreen ? <Maximize size={17} /> : <Send size={17} />}
+                {resuming ? "Resume exam" : "Start exam"}
+                {policy?.requireFullscreen && canFullscreen ? " in full screen" : ""}
+              </button>
+              {!resuming && <p className="text-center text-xs text-slate-500">The timer starts when you press Start.</p>}
+            </section>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // phase === "running"
+  const total = questions.length;
+  const progress = total ? Math.round((answeredCount / total) * 100) : 0;
+  const lowTime = remaining <= 5 * 60_000;
+
+  return (
+    <div
+      className={`min-h-screen bg-slate-50 ${policy?.copyPasteProtection ? "select-none" : ""} ${policy?.contextMenuProtection ? "[-webkit-touch-callout:none]" : ""}`}
+    >
+      {policy?.screenshotDeterrence && (
+        <style>{`@media print { body * { display: none !important; } body::after { content: "Printing is disabled during the exam."; } }`}</style>
+      )}
+      {policy?.watermark && <Watermark name={info.candidate.name} reference={info.candidate.reference} />}
+
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-slate-900 sm:text-base">{info.title}</p>
+            <p className="text-xs text-slate-500">
+              {answeredCount}/{total} answered
+              {policy && (
+                <span className={`ml-2 font-semibold ${violations ? "text-rose-600" : "text-slate-400"}`}>
+                  · Violations {violations}{policy.autoSubmit ? `/${policy.maxViolations}` : ""}
+                </span>
+              )}
+            </p>
+          </div>
+          <div
+            role="timer"
+            aria-live="off"
+            className={`flex items-center gap-2 rounded-xl px-3 py-2 font-mono text-lg font-bold tabular-nums ${lowTime ? "bg-rose-50 text-rose-700" : "bg-indigo-50 text-indigo-700"}`}
+          >
+            <Clock3 size={18} /> {formatClock(remaining)}
           </div>
         </div>
+        <div className="h-1 bg-slate-100">
+          <div className="h-full bg-indigo-600 transition-all" style={{ width: `${progress}%` }} />
+        </div>
+      </header>
 
-        {/* QUESTION NAVIGATION */}
-        <aside className="space-y-5 lg:sticky lg:top-52">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 className="font-bold text-slate-900">
-              Question Navigator
-            </h3>
+      {!online && (
+        <div className="sticky top-[61px] z-20 flex items-center justify-center gap-2 bg-amber-500 px-4 py-2 text-center text-sm font-semibold text-white">
+          <WifiOff size={16} /> You&apos;re offline. Keep going — your answers are kept on this device and sync when you reconnect.
+        </div>
+      )}
 
-            <p className="mt-2 text-xs text-slate-500">
-              Select a question to navigate.
+      <main className="mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        {question && (
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded-full bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+                Question {current + 1} of {total}
+              </span>
+              <span className="text-sm font-semibold text-slate-500">{question.marks} marks</span>
+            </div>
+
+            <div className="rich-content mb-6 text-base leading-7 text-slate-900 sm:text-lg" dangerouslySetInnerHTML={{ __html: promptHtml }} />
+
+            {question.type === "MCQ" ? (
+              <div className="space-y-3">
+                {(question.options ?? []).map((option, index) => {
+                  const selected = answers[question.id]?.selectedOption === index;
+                  return (
+                    <label
+                      key={index}
+                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${selected ? "border-indigo-500 bg-indigo-50" : "border-slate-200 hover:border-indigo-300"}`}
+                    >
+                      <input
+                        type="radio"
+                        name={question.id}
+                        checked={selected}
+                        disabled={submitting}
+                        onChange={() => setAnswer(question.id, { selectedOption: index })}
+                        className="h-5 w-5 shrink-0 accent-indigo-700"
+                      />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                        {String.fromCharCode(65 + index)}
+                      </span>
+                      <span className="text-sm leading-6 text-slate-800">{option}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            ) : (
+              <textarea
+                rows={10}
+                value={answers[question.id]?.textAnswer ?? ""}
+                onChange={(e) => setAnswer(question.id, { textAnswer: e.target.value })}
+                disabled={submitting}
+                maxLength={20000}
+                autoComplete="off"
+                placeholder="Type your answer here…"
+                className="w-full resize-y select-text rounded-xl border border-slate-200 p-4 text-base leading-7 text-slate-800 outline-none focus:border-indigo-400 focus:ring-4 focus:ring-indigo-50"
+              />
+            )}
+
+            <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-5">
+              <button
+                type="button"
+                onClick={() => setCurrent((v) => Math.max(0, v - 1))}
+                disabled={current === 0}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              >
+                <ChevronLeft size={17} /> Previous
+              </button>
+              {current < total - 1 ? (
+                <button
+                  type="button"
+                  onClick={() => setCurrent((v) => Math.min(total - 1, v + 1))}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800"
+                >
+                  Next <ChevronRight size={17} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmSubmit(true)}
+                  disabled={submitting}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
+                >
+                  <Send size={16} /> Finish exam
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p className="text-sm font-bold text-slate-900">Questions</p>
+            <div className="mt-3 grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+              {questions.map((q, index) => (
+                <button
+                  key={q.id}
+                  type="button"
+                  onClick={() => setCurrent(index)}
+                  aria-label={`Question ${index + 1}`}
+                  aria-current={current === index ? "step" : undefined}
+                  className={`flex h-10 items-center justify-center rounded-lg text-xs font-bold ${
+                    current === index ? "bg-indigo-700 text-white" : isAnswered(q, answers[q.id]) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {index + 1}
+                </button>
+              ))}
+            </div>
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
+              <Save size={13} />
+              {saveState === "saving"
+                ? "Saving…"
+                : saveState === "error"
+                  ? online
+                    ? "Couldn't save — retrying. Your answers are kept on this device."
+                    : "Offline — answers kept on this device."
+                  : saveState === "saved"
+                    ? "All answers saved"
+                    : "Unsaved changes"}
             </p>
-
-            <div className="mt-5 grid grid-cols-5 gap-2">
-              {questions.map((item, index) => {
-                const answer = answers[item.id];
-
-                const answered =
-                  item.type === "MCQ"
-                    ? answer?.selectedOption !== undefined
-                    : Boolean(answer?.textAnswer?.trim());
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() =>
-                      setCurrentQuestion(index)
-                    }
-                    aria-label={`Go to question ${index + 1}`}
-                    aria-current={
-                      currentQuestion === index
-                        ? "step"
-                        : undefined
-                    }
-                    className={`flex h-10 items-center justify-center rounded-lg text-xs font-bold transition ${
-                      currentQuestion === index
-                        ? "bg-indigo-700 text-white"
-                        : answered
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-5 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-600">
-              <div className="flex justify-between">
-                <span>Answered</span>
-                <strong className="text-emerald-700">
-                  {answeredCount}
-                </strong>
-              </div>
-
-              <div className="flex justify-between">
-                <span>Unanswered</span>
-                <strong>{unansweredCount}</strong>
-              </div>
-            </div>
-
             <button
               type="button"
-              onClick={() => void autosave()}
-              disabled={
-                saving ||
-                busy ||
-                expired ||
-                !hasChangesRef.current
-              }
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border border-indigo-200 px-4 py-3 text-sm font-semibold text-indigo-700 hover:bg-indigo-50 disabled:opacity-50"
+              onClick={() => setConfirmSubmit(true)}
+              disabled={submitting}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
             >
-              <Save size={17} />
-              Save Answers
+              {submitting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Submit exam
             </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                setShowSubmitConfirm(true)
-              }
-              disabled={busy || expired}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-800 disabled:opacity-50"
-            >
-              <Send size={17} />
-              Submit Exam
-            </button>
-          </div>
-
-          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
-            <div className="flex items-center gap-2 font-semibold text-amber-900">
-              <ShieldAlert size={18} />
-              Exam Monitoring
-            </div>
-
-            <p className="mt-3 text-xs leading-6 text-amber-800">
-              Tab changes, window focus changes, and certain
-              restricted browser actions are recorded during
-              the examination.
-            </p>
-
-            <p className="mt-3 text-xs leading-6 text-amber-800">
-              Browser restrictions cannot reliably prevent
-              screenshots or external screen recording.
-            </p>
           </div>
         </aside>
-      </div>
+      </main>
 
-      {/* SUBMIT CONFIRMATION */}
-      {showSubmitConfirm && !expired && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4"
-          role="presentation"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="submit-exam-title"
-            className="w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl"
-          >
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
-              <FileText size={24} />
-            </div>
-
-            <h2
-              id="submit-exam-title"
-              className="mt-5 text-xl font-bold text-slate-900"
-            >
-              Submit your examination?
-            </h2>
-
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              You have answered {answeredCount} of{" "}
-              {totalQuestions} questions.
-              {unansweredCount > 0 &&
-                ` ${unansweredCount} questions remain unanswered.`}
+      {/* Questions hidden while the exam isn't the active, full-screen window;
+          a violation warning appears on top, never instead of it. */}
+      {contentHidden && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950 p-6 text-center text-white">
+          <div className="max-w-sm">
+            {needsFullscreen ? <Maximize size={36} className="mx-auto text-indigo-300" /> : <EyeOff size={36} className="mx-auto text-indigo-300" />}
+            <h2 className="mt-4 text-xl font-bold">{needsFullscreen ? "Full screen is required" : "Exam content hidden"}</h2>
+            <p className="mt-2 text-sm text-slate-300">
+              {needsFullscreen
+                ? "Return to full screen to continue your exam. The timer is still running."
+                : "Return to this window to continue. Leaving the exam is recorded."}
             </p>
-
-            <p className="mt-3 text-sm text-slate-600">
-              Once submitted, you may not be able to change
-              your answers.
-            </p>
-
-            <div className="mt-7 flex gap-3">
+            {needsFullscreen && (
               <button
                 type="button"
-                onClick={() =>
-                  setShowSubmitConfirm(false)
-                }
-                disabled={busy}
-                className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700"
+                onClick={() => {
+                  guards.quiet(1500);
+                  void enterFullscreen();
+                }}
+                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold"
               >
-                Continue Exam
+                <Maximize size={16} /> Return to full screen
               </button>
+            )}
+          </div>
+        </div>
+      )}
 
-              <button
-                type="button"
-                onClick={() => void submitExam()}
-                disabled={busy}
-                className="flex-1 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"
-              >
-                {busy ? "Submitting..." : "Confirm Submit"}
+      {warning && policy && (
+        <div role="alertdialog" aria-modal="true" aria-labelledby="violation-title" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/80 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <AlertTriangle size={32} className="text-amber-500" />
+            <h2 id="violation-title" className="mt-3 text-lg font-bold text-slate-900">
+              Warning: violation recorded
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-700">{policy.warningMessage}</p>
+            {policy.autoSubmit && (
+              <p className="mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700">
+                Violation {warning.count} of {policy.maxViolations} allowed.
+                {warning.count >= policy.maxViolations
+                  ? " The next violation submits your exam automatically."
+                  : ` ${policy.maxViolations - warning.count} more allowed before automatic submission.`}
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setWarning(null);
+                if (policy.requireFullscreen) {
+                  guards.quiet(1500);
+                  void enterFullscreen();
+                }
+              }}
+              className="mt-5 w-full rounded-xl bg-indigo-700 px-5 py-3 text-sm font-bold text-white"
+            >
+              I understand — return to the exam
+            </button>
+          </div>
+        </div>
+      )}
+
+      {confirmSubmit && (
+        <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <FileText size={28} className="text-indigo-600" />
+            <h2 id="submit-title" className="mt-3 text-lg font-bold text-slate-900">Submit your exam?</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              You answered {answeredCount} of {total} questions.
+              {total - answeredCount > 0 && ` ${total - answeredCount} unanswered.`} You can&apos;t change answers after submitting.
+            </p>
+            <div className="mt-5 flex gap-3">
+              <button type="button" onClick={() => setConfirmSubmit(false)} className="flex-1 rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700">
+                Keep working
+              </button>
+              <button type="button" disabled={submitting} onClick={() => void submit(false)} className="flex-1 rounded-xl bg-indigo-700 px-4 py-3 text-sm font-bold text-white disabled:opacity-50">
+                {submitting ? "Submitting…" : "Submit"}
               </button>
             </div>
           </div>
         </div>
       )}
-    </main>
+    </div>
+  );
+}
+
+function Centered({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">{children}</div>
+    </div>
   );
 }

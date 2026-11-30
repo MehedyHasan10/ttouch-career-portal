@@ -2,16 +2,31 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 import {
   LayoutDashboard, ClipboardList, BriefcaseBusiness, Building2,
   UsersRound, UserRoundSearch, BookOpenCheck, ListChecks,
   CalendarDays, ShieldCheck, LogOut, Menu, X,
-  ChevronRight, RefreshCw, UserCog, CircleUserRound, Mail, ScrollText,
+  ChevronRight, RefreshCw, UserCog, CircleUserRound, Mail, ScrollText, ShieldAlert, Map as MapIcon,
 } from "lucide-react";
-import { request } from "@/lib/api";
+import { post, request } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useNotificationSummary, type NotificationSection, type NotificationSummary } from "@/lib/notifications";
+import NotificationBell from "@/components/NotificationBell";
+import { ThemeMenu } from "@/components/theme/ThemePicker";
+
+// Pages whose sidebar item shows a count of new items; visiting the page
+// marks them read.
+const SECTION_PAGES: Record<string, NotificationSection> = {
+  "/admin/applications": "applications",
+  "/admin/talent-pool": "talent-pool",
+  "/admin/grading": "grading",
+  "/admin/reviews": "grading",
+};
+
+const sectionFor = (path: string) =>
+  Object.entries(SECTION_PAGES).find(([href]) => path === href || path.startsWith(`${href}/`))?.[1];
 
 const navigation = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
@@ -29,12 +44,14 @@ const navigation = [
 // Administrator-only configuration.
 const settingsNavigation = [
   { href: "/admin/settings/email", label: "Email Settings", icon: Mail },
+  { href: "/admin/settings/exam-security", label: "Exam Security", icon: ShieldAlert },
   { href: "/admin/settings/audit", label: "Audit Log", icon: ScrollText },
 ];
 
 const accountNavigation = [
   { href: "/admin/users", label: "Users", icon: UserCog, adminOnly: true },
   { href: "/admin/account", label: "My Account", icon: CircleUserRound, adminOnly: false },
+  { href: "/admin/heatmap", label: "Application Heatmap", icon: MapIcon, adminOnly: false },
 ];
 
 export default function AdminFrame({ children }: { children: ReactNode }) {
@@ -43,6 +60,23 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const { user } = useSession();
+  const { summary, setSummary } = useNotificationSummary(Boolean(user));
+
+  async function markSectionRead(section: NotificationSection) {
+    try {
+      setSummary(await post<NotificationSummary>("/notifications/read", { section }));
+    } catch {
+      // The badge stays until the next successful refresh.
+    }
+  }
+
+  // Opening Applications, Talent Pool or Grading marks their new items read.
+  const currentSection = sectionFor(pathname);
+  const currentCount = currentSection ? (summary?.sections[currentSection] ?? 0) : 0;
+  useEffect(() => {
+    if (user && currentSection && currentCount > 0) void markSectionRead(currentSection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, currentSection, currentCount]);
   const accountLinks = accountNavigation.filter((item) => !item.adminOnly || user?.role === "ADMIN");
   const settingsLinks = user?.role === "ADMIN" ? settingsNavigation : [];
   const active = [...navigation, ...settingsLinks, ...accountLinks].find(({ href }) =>
@@ -65,12 +99,20 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
 
   function renderLink({ href, label, icon: Icon }: { href: string; label: string; icon: typeof LayoutDashboard }) {
     const selected = href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+    // Reviews shares the grading count but only Grading shows the badge.
+    const section = href === "/admin/reviews" ? undefined : SECTION_PAGES[href];
+    const count = section ? (summary?.sections[section] ?? 0) : 0;
     return (
       <Link key={href} href={href} onClick={() => setMobileOpen(false)} aria-current={selected ? "page" : undefined}
         className={`group flex min-h-11 items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${selected ? "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-100" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
         <Icon size={18} strokeWidth={selected ? 2.3 : 1.9} className="shrink-0" />
         <span className="flex-1">{label}</span>
-        {selected && <ChevronRight size={15} className="text-indigo-500" />}
+        {count > 0 && (
+          <span aria-label={`${count} new`} className="flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-[10px] font-bold text-white">
+            {count > 99 ? "99+" : count}
+          </span>
+        )}
+        {selected && !count && <ChevronRight size={15} className="text-indigo-500" />}
       </Link>
     );
   }
@@ -135,6 +177,10 @@ export default function AdminFrame({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 items-center gap-3">
             <button type="button" aria-label="Open navigation" onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-slate-700 hover:bg-slate-100 lg:hidden"><Menu size={21} /></button>
             <p className="truncate text-sm text-slate-500">Workspace <span className="mx-1 text-slate-300">/</span> <strong className="text-slate-900">{active?.label ?? "Admin"}</strong></p>
+          </div>
+          <div className="flex items-center gap-1">
+            <ThemeMenu />
+            {user && <NotificationBell unread={summary?.unread ?? 0} onSummary={setSummary} />}
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-8">{children}</main>

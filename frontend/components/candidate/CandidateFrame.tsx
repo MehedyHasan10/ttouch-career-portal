@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { useSession } from "@/lib/session";
 import { mediaUrl } from "@/lib/api";
+import { useNotificationSummary } from "@/lib/notifications";
+import NotificationBell from "@/components/NotificationBell";
+import { ThemeMenu } from "@/components/theme/ThemePicker";
 
 const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
@@ -41,6 +44,7 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useSession();
+  const { summary, setSummary } = useNotificationSummary(Boolean(user));
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -152,6 +156,9 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
         </div>
 
         {user && (
+          <div className="flex items-center gap-1">
+          <ThemeMenu />
+          <NotificationBell unread={summary?.unread ?? 0} onSummary={setSummary} />
           <Link
             href="/profile"
             className="flex min-w-0 items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-slate-50"
@@ -168,6 +175,7 @@ export default function CandidateFrame({ children }: { children: ReactNode }) {
               )}
             </span>
           </Link>
+          </div>
         )}
       </header>
 

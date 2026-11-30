@@ -15,6 +15,11 @@ import profileRoutes from "./routes/profile.js";
 import usersRoutes from "./routes/users.js";
 import settingsRoutes from "./routes/settings.js";
 import statsRoutes from "./routes/stats.js";
+import notificationsRoutes from "./routes/notifications.js";
+import examSecurityRoutes from "./routes/examSecurity.js";
+import heatmapRoutes from "./routes/heatmap.js";
+import { startExamSweeper } from "./core/examRuntime.js";
+import { relocateApplications } from "./core/applicationGeo.js";
 import { startEmailWorker } from "./core/email/queue.js";
 
 app.use(authRoutes);
@@ -30,6 +35,9 @@ app.use(profileRoutes);
 app.use(usersRoutes);
 app.use(settingsRoutes);
 app.use(statsRoutes);
+app.use(notificationsRoutes);
+app.use(examSecurityRoutes);
+app.use(heatmapRoutes);
 
 registerErrorHandler();
 
@@ -41,5 +49,11 @@ app.listen(Number(process.env.PORT || 5005), () =>
 
 // Delivers queued emails in the background, with retries.
 startEmailWorker();
+
+// Submits exams whose time ran out, using their saved answers.
+startExamSweeper();
+
+// Estimates locations of applications that don't have one yet (once each).
+void relocateApplications({ all: false }).catch((e) => console.error("[geo] backfill failed", e));
 
 if (process.env.ENABLE_GRPC === "true") startGrpc(db);

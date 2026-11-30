@@ -11,6 +11,7 @@ type Template = {
   name: string;
   description: string;
   automatic: boolean;
+  required: boolean;
   variables: { name: string; description: string }[];
   subject: string;
   body: string;
@@ -172,7 +173,7 @@ export default function EmailTemplatesPanel() {
               <span className={`h-2 w-2 shrink-0 rounded-full ${t.enabled ? "bg-emerald-500" : "bg-slate-300"}`} title={t.enabled ? "On" : "Off"} />
             </span>
             <span className="mt-1 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t.automatic ? "Automatic" : "Sent by admin"}</span>
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">{t.required ? "Always sent" : t.automatic ? "Automatic" : "Sent by admin"}</span>
               {t.customized && <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-indigo-700">Customized</span>}
             </span>
           </button>
@@ -185,16 +186,22 @@ export default function EmailTemplatesPanel() {
             <h3 className="text-lg font-bold text-slate-900">{current.name}</h3>
             <p className="text-sm text-slate-500">{current.description}</p>
           </div>
-          <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={draft.enabled}
-              onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
-              className="h-4 w-4 accent-indigo-600"
-            />
-            Send this email
-          </label>
+          {current.required ? (
+            <span className="rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700" title="Needed for account access, so it can't be turned off">
+              Always sent
+            </span>
+          ) : (
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                role="switch"
+                checked={draft.enabled}
+                onChange={(e) => setDraft({ ...draft, enabled: e.target.checked })}
+                className="h-4 w-4 accent-indigo-600"
+              />
+              Send this email
+            </label>
+          )}
         </div>
 
         <label className="block">

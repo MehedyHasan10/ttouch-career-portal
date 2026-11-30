@@ -3,6 +3,7 @@ import type { Prisma } from "@prisma/client";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
 import { isPaged, pageParams, paged, queryText, dateRange, sortParams, escapeLike } from "../core/pagination.js";
 import { skillList, lastDegree, passingYear, phone } from "../core/candidate.js";
+import { notifyStaff } from "../core/notifications.js";
 import { usersWithPhotos, userPhotoPath } from "../core/photos.js";
 
 const router = Router();
@@ -100,6 +101,17 @@ router.post(
         },
       }),
     ]);
+
+    if (!existing) {
+      const candidate = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+      await notifyStaff(["ADMIN", "HR"], {
+        type: "TALENT_POOL",
+        section: "talent-pool",
+        title: "New talent pool candidate",
+        body: `${candidate?.name ?? "A candidate"} joined the talent pool for ${department.name}.`,
+        link: "/admin/talent-pool",
+      });
+    }
 
     res.status(existing ? 200 : 201).json(member);
   }),

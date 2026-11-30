@@ -33,6 +33,20 @@ import {
   querySearch,
 } from "../core/pagination.js";
 import { notifyApplication, STATUS_TEMPLATES } from "../core/email/notify.js";
+import { notifyStaff, notifyUsers } from "../core/notifications.js";
+import { locationFields } from "../core/applicationGeo.js";
+import { describeDevice } from "../core/device.js";
+
+// What the candidate is told in-app when their application changes stage.
+const STATUS_MESSAGES: Record<string, (job: string) => string> = {
+  APPLIED: (job) => `Your application for ${job} is back in review.`,
+  SHORTLISTED: (job) => `Good news — you have been shortlisted for ${job}.`,
+  EXAM_INVITED: (job) => `You have been invited to an online exam for ${job}.`,
+  EXAM_COMPLETED: (job) => `Your exam for ${job} has been received.`,
+  INTERVIEW: (job) => `Your application for ${job} has moved to the interview stage.`,
+  REJECTED: (job) => `Your application for ${job} was not selected this time.`,
+  HIRED: (job) => `Congratulations! You have been selected for ${job}.`,
+};
 import {
   skillList,
   lastDegree,
@@ -123,6 +137,8 @@ router.post(
           lastDegree: d.lastDegree,
           passingYear: d.passingYear,
           shift,
+          // Approximate location for the application heatmap.
+          ...locationFields(describeDevice(req).ipAddress),
         },
       }),
       db.user.update({
@@ -138,6 +154,23 @@ router.post(
     ]);
 
     await notifyApplication("APPLICATION_CONFIRMATION", application.id);
+
+    const applicant = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+    await Promise.all([
+      notifyStaff(["ADMIN", "HR"], {
+        type: "NEW_APPLICATION",
+        section: "applications",
+        title: "New application",
+        body: `${applicant?.name ?? "A candidate"} applied for ${job.title}.`,
+        link: "/admin/applications",
+      }),
+      notifyUsers([userId], {
+        type: "APPLICATION_STATUS",
+        title: "Application submitted",
+        body: `Your application for ${job.title} was received.`,
+        link: "/dashboard",
+      }),
+    ]);
 
     res.status(201).json(application);
   }),
@@ -348,6 +381,16 @@ router.patch(
 
     if (template && previous.status !== d.status)
       await notifyApplication(template, application.id);
+
+    if (previous.status !== d.status) {
+      const job = await db.job.findUnique({ where: { id: application.jobId }, select: { title: true } });
+      await notifyUsers([application.userId], {
+        type: "APPLICATION_STATUS",
+        title: "Application update",
+        body: STATUS_MESSAGES[d.status](job?.title ?? "your application"),
+        link: "/dashboard",
+      });
+    }
 
     res.json(application);
   }),

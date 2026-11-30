@@ -3,9 +3,12 @@ import { useState } from "react";
 import { request, patch } from "@/lib/api";
 import toast from "react-hot-toast";
 import Pagination from "@/components/admin/Pagination";
+import ViolationReportModal from "@/components/admin/ViolationReportModal";
+import ViolationBadge from "@/components/admin/ViolationBadge";
 import { useDebouncedValue, usePagedList } from "@/components/admin/usePagedList";
 export default function Reviews() {
   const [busy, setBusy] = useState("");
+  const [reportId, setReportId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -97,7 +100,8 @@ export default function Reviews() {
                 {a.user.email} · {a.status} · Score: {a.score ?? "Pending"}
               </p>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <ViolationBadge attempt={a} onOpen={() => setReportId(a.id)} />
               <button
                 className="btn"
                 disabled={busy === a.id}
@@ -151,6 +155,7 @@ export default function Reviews() {
           label="exam attempts"
         />
       </div>
+      {reportId && <ViolationReportModal attemptId={reportId} onClose={() => setReportId(null)} />}
     </main>
   );
 }

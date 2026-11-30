@@ -9,6 +9,8 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     message: string,
+    // Machine-readable reason the frontend can act on, e.g. EXAM_ENDED.
+    public code?: string,
   ) {
     super(message);
   }
@@ -18,7 +20,8 @@ export function registerErrorHandler() {
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof ZodError) return res.status(400).json(formatZodError(err));
 
-    if (err instanceof HttpError) return res.status(err.status).json({ message: err.message });
+    if (err instanceof HttpError)
+      return res.status(err.status).json({ message: err.message, ...(err.code ? { code: err.code } : {}) });
 
     if (err instanceof multer.MulterError)
       return res.status(400).json({

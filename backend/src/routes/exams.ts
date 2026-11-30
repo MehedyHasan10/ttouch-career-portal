@@ -36,6 +36,22 @@ import { audit } from "../core/audit.js";
 import { linkUserPhotos } from "../core/photos.js";
 import { inviteApplications, resendFailed } from "../core/examInvitations.js";
 import { notifyApplication } from "../core/email/notify.js";
+import { notifyUsers } from "../core/notifications.js";
+import { describeDevice } from "../core/device.js";
+import {
+  cleanAnswers,
+  deadlineOf,
+  finalizeAttempt,
+  SUBMIT_GRACE_MS,
+} from "../core/examRuntime.js";
+import {
+  countsAsViolation,
+  deviceAllowed,
+  policyFor,
+  VIOLATION_TYPES,
+  type ExamPolicy,
+  type ViolationType,
+} from "../core/examSecurity.js";
 
 const router = Router();
 
@@ -512,57 +528,291 @@ async function attemptByToken(token: string) {
   });
 }
 
+type CandidateAttempt = NonNullable<Awaited<ReturnType<typeof attemptByToken>>>;
+
+const SESSION_HEADER = "x-exam-session";
+// A session that sent a heartbeat this recently is considered still open.
+const LIVE_SESSION_MS = 60_000;
+// Counted violations closer together than this are one incident (e.g. a tab
+// switch also blurring the window and leaving full screen).
+const INCIDENT_MS = 1_500;
+const MAX_EVENTS_PER_ATTEMPT = 1_000;
+
+/** The signed-in candidate's attempt for this link, or a 404. */
+async function candidateAttempt(req: Request & { user?: { id: string } }) {
+  const attempt = await attemptByToken(String(req.params.token));
+  if (!attempt || attempt.userId !== req.user!.id)
+    throw new HttpError(404, "Exam link invalid or expired");
+  // An unopened link expires; a started exam runs until its own deadline.
+  if (attempt.status === "INVITED" && attempt.expiresAt < new Date())
+    throw new HttpError(404, "Exam link invalid or expired");
+  return attempt;
+}
+
+/** Finalizes the attempt if its time is up; returns the current status. */
+async function settleExpiry(attempt: CandidateAttempt) {
+  if (attempt.status !== "STARTED") return attempt.status;
+  const deadline = deadlineOf(attempt, attempt.exam.durationMinutes)!;
+  if (Date.now() > deadline + SUBMIT_GRACE_MS) {
+    await finalizeAttempt(attempt.id, "TIME_EXPIRED");
+    return "SUBMITTED";
+  }
+  return attempt.status;
+}
+
+/** Ends the request unless it comes from the attempt's active session. */
+function requireSession(attempt: CandidateAttempt, req: Request) {
+  if (attempt.status !== "STARTED")
+    throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+  const session = req.header(SESSION_HEADER);
+  if (!session || session !== attempt.activeSessionId)
+    throw new HttpError(409, "This exam is open in another window or on another device. Only one session can be active.", "EXAM_SESSION_REPLACED");
+}
+
+const remainingMs = (attempt: CandidateAttempt) =>
+  Math.max(0, deadlineOf(attempt, attempt.exam.durationMinutes)! - Date.now());
+
+/**
+ * Stores an exam event; counted ones raise the violation count and, past
+ * the limit, submit the exam automatically.
+ */
+async function recordViolation(
+  attempt: CandidateAttempt,
+  req: Request,
+  type: ViolationType,
+  details: Record<string, unknown> | undefined,
+  policy: ExamPolicy,
+) {
+  const stored = await db.examViolation.count({ where: { attemptId: attempt.id } });
+  if (stored >= MAX_EVENTS_PER_ATTEMPT) return { violationCount: attempt.violationCount, autoSubmitted: false };
+
+  let counted = countsAsViolation(type, policy);
+  if (counted) {
+    const last = await db.examViolation.findFirst({
+      where: { attemptId: attempt.id, counted: true },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+    if (last && Date.now() - last.createdAt.getTime() < INCIDENT_MS) counted = false;
+  }
+
+  const device = describeDevice(req);
+  await db.examViolation.create({
+    data: {
+      attemptId: attempt.id,
+      type,
+      counted,
+      details: details as Prisma.InputJsonValue | undefined,
+      sessionId: req.header(SESSION_HEADER) ?? null,
+      ipAddress: device.ipAddress,
+      userAgent: device.userAgent,
+    },
+  });
+
+  if (!counted) return { violationCount: attempt.violationCount, autoSubmitted: false };
+
+  const { violationCount } = await db.examAttempt.update({
+    where: { id: attempt.id },
+    data: { violationCount: { increment: 1 } },
+    select: { violationCount: true },
+  });
+
+  const autoSubmitted =
+    policy.autoSubmit && violationCount > policy.maxViolations && (await finalizeAttempt(attempt.id, "VIOLATIONS"));
+  return { violationCount, autoSubmitted };
+}
+
+// Exam overview before starting: rules, device check and status. No questions.
 router.get(
   "/api/exam/:token",
 
   auth,
 
   wrap(async (req, res) => {
-    const a = await attemptByToken(req.params.token);
-
-    if (!a || a.userId !== req.user!.id || a.expiresAt < new Date())
-      return res.status(404).json({
-        message: "Exam link invalid or expired",
-      });
-
-    if (a.status === "SUBMITTED" || a.status === "REVIEWED")
-      return res.status(403).json({
-        message: "Exam already submitted",
-      });
-
-    if (!a.startedAt)
-      await db.examAttempt.update({
-        where: {
-          id: a.id,
-        },
-
-        data: {
-          startedAt: new Date(),
-
-          status: "STARTED",
-        },
-      });
+    const attempt = await candidateAttempt(req);
+    const status = await settleExpiry(attempt);
+    const policy = await policyFor(attempt.exam);
+    const device = describeDevice(req);
+    const candidate = await db.user.findUniqueOrThrow({ where: { id: attempt.userId }, select: { id: true, name: true, email: true } });
 
     res.json({
-      id: a.id,
+      title: attempt.exam.title,
+      durationMinutes: attempt.exam.durationMinutes,
+      questionCount: attempt.exam.questions.length,
+      totalMarks: attempt.exam.questions.reduce((sum, q) => sum + q.marks, 0),
+      instructions: attempt.exam.instructions,
+      status: status === "INVITED" ? "NOT_STARTED" : status === "STARTED" ? "IN_PROGRESS" : "SUBMITTED",
+      // Just expired (settled above) or as recorded.
+      submitReason: status === "STARTED" || status === "INVITED" ? null : attempt.status === "STARTED" ? "TIME_EXPIRED" : attempt.submitReason,
+      remainingMs: status === "STARTED" ? remainingMs(attempt) : null,
+      violationCount: attempt.violationCount,
+      policy,
+      device: { type: device.deviceType, allowed: deviceAllowed(policy, device.deviceType) },
+      candidate: { name: candidate.name, email: candidate.email, reference: candidate.id.slice(-8).toUpperCase() },
+    });
+  }),
+);
 
-      title: a.exam.title,
+// Starts the exam (timer begins on the first start) or resumes it, and makes
+// this browser the exam's only active session.
+router.post(
+  "/api/exam/:token/start",
 
-      durationMinutes: a.exam.durationMinutes,
+  auth,
 
-      startedAt: a.startedAt || new Date(),
+  wrap(async (req, res) => {
+    const { resumeSessionId } = z.object({ resumeSessionId: z.string().max(100).optional() }).parse(req.body ?? {});
+    let attempt = await candidateAttempt(req);
 
-      questions: a.exam.questions.map((q) => ({
+    const status = await settleExpiry(attempt);
+    if (status !== "STARTED" && status !== "INVITED")
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+    if (!attempt.exam.published) throw new HttpError(403, "This exam is not available yet");
+
+    const policy = await policyFor(attempt.exam);
+    const device = describeDevice(req);
+    if (!deviceAllowed(policy, device.deviceType))
+      throw new HttpError(403, `This exam can't be taken on a ${device.deviceType.toLowerCase()} device. Please use an allowed device.`);
+
+    if (attempt.status === "INVITED") {
+      // Only one request may start the clock.
+      await db.examAttempt.updateMany({
+        where: { id: attempt.id, status: "INVITED" },
+        data: { status: "STARTED", startedAt: new Date(), startDevice: device as unknown as Prisma.InputJsonValue },
+      });
+      attempt = (await attemptByToken(String(req.params.token)))!;
+    }
+
+    const resuming = Boolean(resumeSessionId) && resumeSessionId === attempt.activeSessionId;
+    const otherSessionLive =
+      !resuming &&
+      Boolean(attempt.activeSessionId) &&
+      Boolean(attempt.lastHeartbeatAt) &&
+      Date.now() - attempt.lastHeartbeatAt!.getTime() < LIVE_SESSION_MS;
+
+    const sessionId = resuming ? resumeSessionId! : crypto.randomUUID();
+    await db.examAttempt.update({
+      where: { id: attempt.id },
+      data: { activeSessionId: sessionId, lastHeartbeatAt: new Date() },
+    });
+
+    let violationCount = attempt.violationCount;
+    if (resuming) {
+      await recordViolation(attempt, req, "PAGE_RELOAD", undefined, policy);
+    } else if (otherSessionLive) {
+      const result = await recordViolation(attempt, req, "CONCURRENT_SESSION", { device: device.deviceType, browser: device.browser }, policy);
+      violationCount = result.violationCount;
+      if (result.autoSubmitted)
+        throw new HttpError(409, "Your exam was submitted automatically after too many violations.", "EXAM_ENDED");
+    }
+
+    const saved = await db.answer.findMany({
+      where: { attemptId: attempt.id },
+      select: { questionId: true, selectedOption: true, textAnswer: true },
+    });
+
+    res.json({
+      sessionId,
+      remainingMs: remainingMs(attempt),
+      violationCount,
+      // Never includes the correct option or rubric.
+      questions: attempt.exam.questions.map((q) => ({
         id: q.id,
-
         prompt: q.prompt,
-
         type: q.type,
-
         options: q.options,
-
         marks: q.marks,
       })),
+      answers: saved,
+    });
+  }),
+);
+
+// Keeps the session alive and re-syncs the timer.
+router.post(
+  "/api/exam/:token/heartbeat",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const attempt = await candidateAttempt(req);
+    if ((await settleExpiry(attempt)) !== "STARTED")
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+    requireSession(attempt, req);
+    await db.examAttempt.update({ where: { id: attempt.id }, data: { lastHeartbeatAt: new Date() } });
+    res.json({ remainingMs: remainingMs(attempt), violationCount: attempt.violationCount });
+  }),
+);
+
+const answersInput = z
+  .array(
+    z.object({
+      questionId: z.string().min(1),
+
+      selectedOption: z.number().int().nullable().optional(),
+
+      textAnswer: z.string().max(20000, "An answer can be at most 20000 characters").nullable().optional(),
+    }),
+  )
+  .max(500);
+
+router.put(
+  "/api/exam/:token/autosave",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const { answers } = z.object({ answers: answersInput }).parse(req.body);
+    const attempt = await candidateAttempt(req);
+    if ((await settleExpiry(attempt)) !== "STARTED")
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+    requireSession(attempt, req);
+
+    const cleaned = cleanAnswers(attempt.exam.questions, answers);
+    await db.$transaction([
+      ...cleaned.map((answer) =>
+        db.answer.upsert({
+          where: { attemptId_questionId: { attemptId: attempt.id, questionId: answer.questionId } },
+          create: { attemptId: attempt.id, ...answer },
+          update: { selectedOption: answer.selectedOption, textAnswer: answer.textAnswer },
+        }),
+      ),
+      db.examAttempt.update({ where: { id: attempt.id }, data: { lastSavedAt: new Date(), lastHeartbeatAt: new Date() } }),
+    ]);
+
+    res.json({ saved: true, savedAt: new Date(), remainingMs: remainingMs(attempt) });
+  }),
+);
+
+router.post(
+  "/api/exam/:token/violations",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const d = z
+      .object({
+        type: z.enum(VIOLATION_TYPES),
+
+        details: z
+          .record(z.union([z.string().max(200), z.number(), z.boolean(), z.array(z.string().max(50)).max(10)]))
+          .optional()
+          .refine((v) => !v || Object.keys(v).length <= 10, "Too many details"),
+      })
+      .parse(req.body);
+
+    const attempt = await candidateAttempt(req);
+    if ((await settleExpiry(attempt)) !== "STARTED")
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+    requireSession(attempt, req);
+
+    const policy = await policyFor(attempt.exam);
+    const result = await recordViolation(attempt, req, d.type, d.details, policy);
+
+    res.json({
+      ...result,
+      maxViolations: policy.maxViolations,
+      autoSubmit: policy.autoSubmit,
     });
   }),
 );
@@ -573,133 +823,24 @@ router.post(
   auth,
 
   wrap(async (req, res) => {
-    const d = z
+    const { answers } = z.object({ answers: answersInput }).parse(req.body);
+    const attempt = await candidateAttempt(req);
 
-      .object({
-        answers: z.array(
-          z.object({
-            questionId: z.string(),
+    if (attempt.status !== "STARTED")
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
+    requireSession(attempt, req);
 
-            selectedOption: z.number().int().optional(),
-
-            textAnswer: z.string().max(20000).optional(),
-          }),
-        ),
-
-        activityLog: z.array(z.any()).max(1000).optional(),
-      })
-
-      .parse(req.body);
-
-    const a = await attemptByToken(req.params.token);
-
-    if (
-      !a ||
-      a.userId !== req.user!.id ||
-      !a.startedAt ||
-      a.status !== "STARTED"
-    )
-      return res.status(400).json({
-        message: "Exam unavailable",
-      });
-
-    if (
-      Date.now() >
-      new Date(a.startedAt).getTime() + a.exam.durationMinutes * 60000 + 30000
-    )
-      return res.status(400).json({
-        message: "Exam time expired",
-      });
-
-    const questions = new Map(a.exam.questions.map((q) => [q.id, q]));
-
-    const unique = new Set<string>();
-
-    let score = 0;
-
-    const data = d.answers.map((ans) => {
-      const q = questions.get(ans.questionId);
-
-      if (!q || unique.has(ans.questionId))
-        throw new Error("Invalid or duplicate question");
-
-      unique.add(ans.questionId);
-
-      const awarded =
-        q.type === "MCQ"
-          ? ans.selectedOption === q.correctOption
-            ? q.marks
-            : 0
-          : null;
-
-      score += awarded || 0;
-
-      return {
-        ...ans,
-
-        questionId: q.id,
-
-        awardedMarks: awarded,
-      };
-    });
-
-    await db.$transaction(async (tx) => {
-      for (const answer of data) {
-        await tx.answer.upsert({
-          where: {
-            attemptId_questionId: {
-              attemptId: a.id,
-
-              questionId: answer.questionId,
-            },
-          },
-
-          create: {
-            ...answer,
-
-            attemptId: a.id,
-          },
-
-          update: {
-            selectedOption: answer.selectedOption ?? null,
-
-            textAnswer: answer.textAnswer ?? null,
-
-            awardedMarks: answer.awardedMarks,
-          },
-        });
-      }
-
-      await tx.examAttempt.update({
-        where: {
-          id: a.id,
-        },
-
-        data: {
-          submittedAt: new Date(),
-
-          status: "SUBMITTED",
-
-          score,
-
-          activityLog: d.activityLog || [],
-        },
-      });
-
-      if (a.applicationId)
-        await tx.application.update({
-          where: {
-            id: a.applicationId,
-          },
-
-          data: {
-            status: "EXAM_COMPLETED",
-          },
-        });
-    });
+    const late = Date.now() > deadlineOf(attempt, attempt.exam.durationMinutes)! + SUBMIT_GRACE_MS;
+    // Too late for new answers: submit what was saved before the deadline.
+    const submitted = await finalizeAttempt(attempt.id, late ? "TIME_EXPIRED" : "MANUAL", late ? undefined : answers);
+    if (!submitted)
+      throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
 
     res.json({
-      message: "Exam submitted successfully",
+      message: late
+        ? "Time was up, so your answers saved before the deadline were submitted."
+        : "Exam submitted successfully",
+      late,
     });
   }),
 );
@@ -861,138 +1002,6 @@ router.patch(
   }),
 );
 
-router.put(
-  "/api/exam/:token/autosave",
-
-  auth,
-
-  wrap(async (req, res) => {
-    const d = z
-
-      .object({
-        answers: z
-
-          .array(
-            z.object({
-              questionId: z.string(),
-
-              selectedOption: z.number().int().optional(),
-
-              textAnswer: z.string().max(20000).optional(),
-            }),
-          )
-
-          .max(200),
-
-        activityLog: z.array(z.any()).max(1000).optional(),
-      })
-
-      .parse(req.body);
-
-    const a = await attemptByToken(req.params.token);
-
-    if (
-      !a ||
-      a.userId !== req.user!.id ||
-      a.status !== "STARTED" ||
-      !a.startedAt
-    )
-      return res.status(403).json({
-        message: "Exam unavailable",
-      });
-
-    if (
-      Date.now() >
-      new Date(a.startedAt).getTime() + a.exam.durationMinutes * 60000 + 30000
-    )
-      return res.status(403).json({
-        message: "Exam expired",
-      });
-
-    const valid = new Set(a.exam.questions.map((q) => q.id));
-
-    for (const answer of d.answers) {
-      if (!valid.has(answer.questionId))
-        return res.status(400).json({
-          message: "Unknown question",
-        });
-    }
-
-    await db.$transaction(async (tx) => {
-      for (const answer of d.answers) {
-        await tx.answer.upsert({
-          where: {
-            attemptId_questionId: {
-              attemptId: a.id,
-
-              questionId: answer.questionId,
-            },
-          },
-
-          create: {
-            attemptId: a.id,
-
-            ...answer,
-          },
-
-          update: {
-            selectedOption: answer.selectedOption ?? null,
-
-            textAnswer: answer.textAnswer ?? null,
-          },
-        });
-      }
-
-      await tx.examAttempt.update({
-        where: {
-          id: a.id,
-        },
-
-        data: {
-          lastSavedAt: new Date(),
-
-          activityLog: d.activityLog || [],
-        },
-      });
-    });
-
-    res.json({
-      saved: true,
-    });
-  }),
-);
-
-router.get(
-  "/api/exam/:token/saved",
-
-  auth,
-
-  wrap(async (req, res) => {
-    const a = await attemptByToken(req.params.token);
-
-    if (!a || a.userId !== req.user!.id || a.status !== "STARTED")
-      return res.status(404).json({
-        message: "Unavailable",
-      });
-
-    res.json(
-      await db.answer.findMany({
-        where: {
-          attemptId: a.id,
-        },
-
-        select: {
-          questionId: true,
-
-          selectedOption: true,
-
-          textAnswer: true,
-        },
-      }),
-    );
-  }),
-);
-
 router.post(
   "/api/admin/attempts/:id/ai-evaluate",
 
@@ -1119,6 +1128,15 @@ router.post(
 
         reviewerNotes: String(req.body?.notes || "").slice(0, 5000),
       },
+    });
+
+    const totalMarks = a.exam.questions.reduce((n, q) => n + q.marks, 0);
+
+    await notifyUsers([a.userId], {
+      type: "EXAM_RESULT",
+      title: "Exam result available",
+      body: `Your result for “${a.exam.title}”: ${score}/${totalMarks} — ${score >= a.exam.passMark ? "Passed" : "Not passed"}.`,
+      link: "/dashboard",
     });
 
     if (a.applicationId)

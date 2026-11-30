@@ -6,6 +6,7 @@ import { request, mediaUrl } from "@/lib/api";
 import { useSession } from "@/lib/session";
 import { Panel } from "@/components/admin/ui";
 import ChangePasswordForm from "@/components/ChangePasswordForm";
+import { ThemeCards } from "@/components/theme/ThemePicker";
 import DeviceSummary, { type DeviceSession } from "@/components/admin/DeviceSummary";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -56,6 +57,10 @@ export default function AdminAccount() {
             </dd>
           </dl>
         </div>
+      </Panel>
+
+      <Panel title="Appearance" subtitle="Saved to your account, so it follows you to every device. Changes apply instantly.">
+        <ThemeCards />
       </Panel>
 
       <ChangePasswordForm onChanged={loadSessions} />

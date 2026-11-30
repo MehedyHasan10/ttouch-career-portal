@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BadgeCheck, LogOut, Menu, X } from "lucide-react";
 import { useSession } from "@/lib/session";
+import { ThemeMenu } from "@/components/theme/ThemePicker";
 
 const PUBLIC_LINKS = [
   { href: "/jobs", label: "Jobs" },
@@ -104,9 +105,12 @@ export default function Header() {
             className={`inline-flex ${verificationButton} px-2.5 lg:px-4 min-[1440px]:hidden`}
             labelClassName="hidden lg:inline"
           />
+          <ThemeMenu />
         </div>
 
-        {/* Mobile toggle */}
+        {/* Mobile: theme + menu toggle */}
+        <div className="flex items-center gap-1 md:hidden">
+        <ThemeMenu />
         <button
           type="button"
           onClick={() => setOpen((prev) => !prev)}
@@ -117,6 +121,7 @@ export default function Header() {
         >
           {open ? <X size={22} /> : <Menu size={22} />}
         </button>
+        </div>
       </nav>
 
       {/* Mobile menu */}

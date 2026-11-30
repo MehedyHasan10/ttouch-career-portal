@@ -22,7 +22,7 @@ import {
   bcrypt,
   jwt,
 } from "../core/shared.js";
-import { mail } from "../core/email/queue.js";
+import { formatDateTime, sendTemplate } from "../core/email/notify.js";
 import {
   profilePhoto,
   skillList,
@@ -208,6 +208,30 @@ router.get(
   }),
 );
 
+// Saves the signed-in user's appearance preference.
+router.patch(
+  "/api/auth/preferences",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const { theme } = z
+      .object({
+        theme: z.enum(["system", "light", "dark", "midnight", "soft"], {
+          errorMap: () => ({ message: "Theme must be system, light, dark, midnight or soft" }),
+        }),
+      })
+      .parse(req.body);
+
+    const u = await db.user.update({
+      where: { id: req.user!.id },
+      data: { themePreference: theme },
+    });
+
+    res.json({ user: publicUser(u) });
+  }),
+);
+
 router.post(
   "/api/auth/change-password",
 
@@ -274,6 +298,8 @@ router.post(
     if (u) {
       const token = crypto.randomBytes(32).toString("hex");
 
+      const expiresAt = new Date(Date.now() + 3600000);
+
       await db.user.update({
         where: {
           id: u.id,
@@ -288,17 +314,24 @@ router.post(
 
             .digest("hex"),
 
-          resetExpiresAt: new Date(Date.now() + 3600000),
+          resetExpiresAt: expiresAt,
         },
       });
 
-      await mail(
-        u.email,
+      // Same server, sender and layout as every email in Email Settings.
+      await sendTemplate("PASSWORD_RESET", {
+        to: u.email,
 
-        "Reset your TTouch password",
+        userId: u.id,
 
-        `${origin}/reset-password?token=${token}`,
-      );
+        vars: {
+          user_name: u.name,
+
+          reset_link: `${origin}/reset-password?token=${token}`,
+
+          reset_expires: formatDateTime(expiresAt),
+        },
+      });
     }
 
     res.json({

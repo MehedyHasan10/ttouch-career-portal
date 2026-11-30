@@ -4,6 +4,7 @@ import { db, origin } from "./shared.js";
 import { HttpError } from "./errors.js";
 import { applicationVars, formatDateTime, getTemplate, sendTemplate } from "./email/notify.js";
 import { getEmailSettings } from "./email/settings.js";
+import { notifyUsers } from "./notifications.js";
 
 // Exam invitations: one per exam and application. Each send creates (or
 // re-keys) the candidate's exam attempt, so the emailed link is the only copy
@@ -177,6 +178,12 @@ export async function inviteApplications(examId: string, applicationIds: string[
         },
         examInvitationId: invitationId,
         jobId,
+      });
+      await notifyUsers([application.userId], {
+        type: "EXAM_INVITATION",
+        title: "Online exam invitation",
+        body: `You are invited to take “${exam.title}”. Your personal exam link was sent to your email.`,
+        link: "/dashboard",
       });
       queued++;
     } catch (error) {
