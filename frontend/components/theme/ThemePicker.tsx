@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Coffee, Leaf, Monitor, Moon, Sun, Waves, type LucideIcon } from "lucide-react";
-import { useTheme, type ResolvedTheme, type ThemePreference } from "@/lib/theme";
+import { Check, Coffee, Leaf, Moon, Sun, SunMoon, Waves, type LucideIcon } from "lucide-react";
+import { DAY_STARTS_AT, NIGHT_STARTS_AT, useTheme, type ResolvedTheme, type ThemePreference } from "@/lib/theme";
 
 type Preview = { page: string; card: string; text: string; muted: string; accent: string; border: string };
 
@@ -21,8 +21,11 @@ export const THEME_OPTIONS: { value: ThemePreference; label: string; tagline: st
   { value: "soft", label: "Soft", tagline: "Sand & Bronze", icon: Coffee },
   { value: "nature", label: "Nature", tagline: "Emerald White", icon: Leaf },
   { value: "ocean", label: "Ocean", tagline: "Ocean Teal", icon: Waves },
-  { value: "system", label: "System", tagline: "Automatic Light/Dark", icon: Monitor },
+  { value: "system", label: "System", tagline: "Automatic Light/Dark", icon: SunMoon },
 ];
+
+const hour = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
+const SYSTEM_HINT = `Light ${hour(DAY_STARTS_AT)} – ${hour(NIGHT_STARTS_AT)}, Dark at night (Bangladesh time)`;
 
 /** Miniature of a page in the theme (System shows light and dark halves). */
 function ThemeSwatch({ value, className = "" }: { value: ThemePreference; className?: string }) {
@@ -97,6 +100,7 @@ export function ThemeMenu({ align = "right" }: { align?: "left" | "right" }) {
                 type="button"
                 role="menuitemradio"
                 aria-checked={active}
+                title={value === "system" ? SYSTEM_HINT : undefined}
                 onClick={() => {
                   setTheme(value);
                   setOpen(false);
@@ -144,6 +148,7 @@ export function ThemeCards() {
             <span className="mt-0.5 block px-0.5 text-xs leading-5 text-slate-500">
               {tagline}
               {value === "system" && active ? ` · now ${resolved === "dark" ? "Dark" : "Light"}` : ""}
+              {value === "system" && <span className="block text-slate-400">{SYSTEM_HINT}</span>}
             </span>
           </button>
         );

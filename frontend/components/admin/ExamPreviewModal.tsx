@@ -12,6 +12,7 @@ type Question = {
   options: string[] | null;
   correctOption: number | null;
   rubric: string | null;
+  referenceAnswer?: string | null;
   marks: number;
 };
 
@@ -115,12 +116,20 @@ export default function ExamPreviewModal({ examId, onClose }: { examId: string; 
                     })}
                   </ul>
                 ) : (
-                  q.rubric && (
-                    <div className="rounded-xl bg-amber-50/70 p-3">
-                      <p className="mb-1 text-xs font-bold uppercase tracking-wide text-amber-700">Evaluation rubric</p>
-                      <div className="rich-content text-sm text-slate-700" dangerouslySetInnerHTML={{ __html: q.rubric }} />
-                    </div>
-                  )
+                  <div className="space-y-2">
+                    {q.rubric && (
+                      <div className="rounded-xl bg-amber-50/70 p-3">
+                        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-amber-700">Evaluation rubric</p>
+                        <div className="rich-content text-sm text-slate-700" dangerouslySetInnerHTML={{ __html: q.rubric }} />
+                      </div>
+                    )}
+                    {q.referenceAnswer && (
+                      <div className="rounded-xl bg-emerald-50/70 p-3">
+                        <p className="mb-1 text-xs font-bold uppercase tracking-wide text-emerald-700">Reference answer</p>
+                        <div className="rich-content text-sm text-slate-700" dangerouslySetInnerHTML={{ __html: q.referenceAnswer }} />
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </article>

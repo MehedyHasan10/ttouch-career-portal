@@ -8,10 +8,12 @@ import {
   Clock3,
   FilterX,
   Loader2,
+  ClipboardList,
   RefreshCw,
   Save,
   Search,
   Send,
+  UserRoundSearch,
   XCircle,
 } from "lucide-react";
 import { mediaUrl, post, request } from "@/lib/api";
@@ -19,6 +21,8 @@ import { statusTone } from "@/lib/statusColors";
 import Modal from "./Modal";
 import Pagination from "./Pagination";
 import { dayEndIso, dayStartIso, toQuery, useDebouncedValue, usePagedList } from "./usePagedList";
+import TalentPoolInvitePicker from "./TalentPoolInvitePicker";
+import { APPLICATION_STATUSES, InvitationBadge, type InvitationState, type InvitedElsewhere } from "./invitationShared";
 
 export type InviteExam = {
   id?: string;
@@ -26,14 +30,6 @@ export type InviteExam = {
   durationMinutes: number;
   examDate?: string | null;
   published?: boolean;
-};
-
-type InvitationState = {
-  id: string;
-  status: "PENDING" | "SENT" | "FAILED";
-  sentAt: string | null;
-  lastError: string | null;
-  sendCount: number;
 };
 
 type Candidate = {
@@ -45,6 +41,7 @@ type Candidate = {
   job: { id: string; title: string };
   department: { id: string; name: string } | null;
   invitation: InvitationState | null;
+  invitedElsewhere: InvitedElsewhere | null;
 };
 
 type Job = { id: string; title: string; departmentId?: string };
@@ -52,21 +49,11 @@ type Department = { id: string; name: string };
 type InviteResult = {
   batchId: string;
   queued: number;
-  skipped: { applicationId: string; reason: string }[];
+  skipped: { applicationId?: string; talentPoolMemberId?: string; reason: string }[];
   published: boolean;
 };
 type Counts = { PENDING: number; SENT: number; FAILED: number };
 type FailedInvitation = { id: string; lastError: string | null; user: { name: string; email: string } };
-
-const APPLICATION_STATUSES: Record<string, string> = {
-  APPLIED: "Applied",
-  SHORTLISTED: "Shortlisted",
-  EXAM_INVITED: "Exam invited",
-  EXAM_COMPLETED: "Exam completed",
-  INTERVIEW: "Interview",
-  REJECTED: "Rejected",
-  HIRED: "Hired",
-};
 
 const SORTS = [
   { value: "createdAt:desc", label: "Newest applications" },
@@ -100,25 +87,12 @@ const secondary =
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 
-const canInvite = (c: Candidate) => !c.invitation || c.invitation.status === "FAILED";
+const canInvite = (c: Candidate) => !c.invitedElsewhere && (!c.invitation || c.invitation.status === "FAILED");
 
-function InvitationBadge({ invitation }: { invitation: InvitationState | null }) {
-  if (!invitation) return <span className="text-xs text-slate-400">Not invited</span>;
-  const styles = {
-    SENT: "bg-emerald-50 text-emerald-700",
-    PENDING: "bg-amber-50 text-amber-700",
-    FAILED: "bg-rose-50 text-rose-700",
-  }[invitation.status];
-  const label = { SENT: "Invited", PENDING: "Sending", FAILED: "Failed" }[invitation.status];
-  return (
-    <span
-      title={invitation.lastError || (invitation.sentAt ? `Sent ${new Date(invitation.sentAt).toLocaleString()}` : undefined)}
-      className={`whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold ${styles}`}
-    >
-      {label}
-    </span>
-  );
-}
+const TABS = [
+  { id: "applications", label: "Applications", icon: ClipboardList },
+  { id: "talentPool", label: "Talent Pool", icon: UserRoundSearch },
+] as const;
 
 /**
  * Picks candidates for an exam and emails them invitations. For a new exam,
@@ -138,6 +112,10 @@ export default function InviteCandidatesModal({
   const [examId, setExamId] = useState(exam.id);
   const [filters, setFilters] = useState(emptyFilters);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // Talent pool candidates are chosen on their own tab and sent together.
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("applications");
+  const [poolSelected, setPoolSelected] = useState<Set<string>>(new Set());
+  const [poolRefresh, setPoolRefresh] = useState(0);
   const [phase, setPhase] = useState<"select" | "confirm" | "sending" | "result">("select");
   const [result, setResult] = useState<InviteResult | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -246,6 +224,7 @@ export default function InviteCandidatesModal({
       setCounts(null);
       setFailedList([]);
       setSelected(new Set());
+      setPoolSelected(new Set());
       setPhase("result");
       if (response.published) toast.success("The exam was published so candidates can take it");
     } catch (error) {
@@ -296,6 +275,7 @@ export default function InviteCandidatesModal({
   }, [result]);
 
   const examDate = exam.examDate ? new Date(exam.examDate).toLocaleString() : "Any time before the link expires";
+  const totalSelected = selected.size + poolSelected.size;
 
   const footer =
     phase === "result" ? (
@@ -311,6 +291,7 @@ export default function InviteCandidatesModal({
           onClick={() => {
             setPhase("select");
             void list.refresh();
+            setPoolRefresh((n) => n + 1);
           }}
         >
           Invite more candidates
@@ -331,16 +312,33 @@ export default function InviteCandidatesModal({
         <button type="button" className={secondary} onClick={() => setPhase("select")}>
           Back
         </button>
-        <button type="button" className={primary} onClick={() => void send("invitations", { applicationIds: [...selected] })}>
-          <Send size={16} /> Yes, send {selected.size} invitation{selected.size === 1 ? "" : "s"}
+        <button
+          type="button"
+          className={primary}
+          onClick={() => void send("invitations", { applicationIds: [...selected], talentPoolMemberIds: [...poolSelected] })}
+        >
+          <Send size={16} /> Yes, send {totalSelected} invitation{totalSelected === 1 ? "" : "s"}
         </button>
       </div>
     ) : (
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-slate-600">
-          <strong className="text-slate-900">{selected.size.toLocaleString()}</strong> candidate{selected.size === 1 ? "" : "s"} selected
-          {selected.size > 0 && (
-            <button type="button" onClick={() => setSelected(new Set())} className="ml-2 text-xs font-semibold text-primary-700 hover:underline">
+          <strong className="text-slate-900">{totalSelected.toLocaleString()}</strong> candidate{totalSelected === 1 ? "" : "s"} selected
+          {totalSelected > 0 && (
+            <span className="text-xs text-slate-500">
+              {" "}
+              ({selected.size.toLocaleString()} from applications · {poolSelected.size.toLocaleString()} from talent pool)
+            </span>
+          )}
+          {totalSelected > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelected(new Set());
+                setPoolSelected(new Set());
+              }}
+              className="ml-2 text-xs font-semibold text-primary-700 hover:underline"
+            >
               Clear
             </button>
           )}
@@ -354,11 +352,11 @@ export default function InviteCandidatesModal({
           <button
             type="button"
             className={primary}
-            disabled={!selected.size || phase === "sending"}
+            disabled={!totalSelected || phase === "sending"}
             onClick={() => setPhase("confirm")}
           >
             {phase === "sending" ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-            {phase === "sending" ? "Working..." : `Send invitation${selected.size === 1 ? "" : "s"} (${selected.size})`}
+            {phase === "sending" ? "Working..." : `Send invitation${totalSelected === 1 ? "" : "s"} (${totalSelected})`}
           </button>
         </div>
       </div>
@@ -387,15 +385,19 @@ export default function InviteCandidatesModal({
             <Send size={20} className="mt-0.5 shrink-0 text-primary-600" />
             <div>
               <p className="text-base font-bold text-slate-900">
-                Send the exam invitation to {selected.size.toLocaleString()} candidate{selected.size === 1 ? "" : "s"}?
+                Send the exam invitation to {totalSelected.toLocaleString()} candidate{totalSelected === 1 ? "" : "s"}?
               </p>
-              <p className="mt-1">Each candidate gets an individual email with a personal, secure exam link.</p>
+              <p className="mt-1">
+                {selected.size.toLocaleString()} from applications · {poolSelected.size.toLocaleString()} from the talent pool. Each candidate
+                gets an individual email with a personal, secure exam link.
+              </p>
             </div>
           </div>
           <ul className="list-disc space-y-1.5 pl-5">
             {!examId && <li>The exam question set is saved first.</li>}
             {(!examId || exam.published === false) && <li>The exam is published so candidates can open it.</li>}
             <li>Candidates who were already invited are skipped; failed invitations are sent again with a new link.</li>
+            <li>Someone who is both an applicant and in the talent pool is invited only once.</li>
             <li>Delivery happens in the background — you&apos;ll see how many were sent and how many failed.</li>
           </ul>
         </div>
@@ -459,6 +461,43 @@ export default function InviteCandidatesModal({
         </div>
       ) : (
         <div>
+          <div role="tablist" aria-label="Candidate source" className="flex flex-wrap gap-1 border-b border-slate-200 px-4 sm:px-6">
+            {TABS.map(({ id, label, icon: Icon }) => {
+              const active = tab === id;
+              const count = id === "applications" ? selected.size : poolSelected.size;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(id)}
+                  className={`-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-sm font-semibold transition-colors ${
+                    active ? "border-primary-600 text-primary-700" : "border-transparent text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  <Icon size={17} />
+                  {label}
+                  {count > 0 && (
+                    <span className={`rounded-full px-2 py-0.5 text-xs ${active ? "bg-primary-50 text-primary-700" : "bg-slate-100 text-slate-600"}`}>
+                      {count.toLocaleString()} selected
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {tab === "talentPool" ? (
+            <TalentPoolInvitePicker
+              examId={examId}
+              departments={departments}
+              selected={poolSelected}
+              onChange={setPoolSelected}
+              refreshKey={poolRefresh}
+            />
+          ) : (
+          <div>
           <div className="grid gap-3 border-b border-slate-100 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
             <label className="sm:col-span-2">
               <span className={caption}>Search</span>
@@ -633,7 +672,7 @@ export default function InviteCandidatesModal({
                         {c.shortlisted ? <span className="text-emerald-700">Shortlisted</span> : <span className="text-slate-400">Not shortlisted</span>}
                       </td>
                       <td className="px-3 py-3">
-                        <InvitationBadge invitation={c.invitation} />
+                        <InvitationBadge invitation={c.invitation} elsewhere={c.invitedElsewhere} />
                       </td>
                     </tr>
                   );
@@ -654,6 +693,8 @@ export default function InviteCandidatesModal({
             loading={list.loading}
             label="candidates"
           />
+          </div>
+          )}
         </div>
       )}
     </Modal>

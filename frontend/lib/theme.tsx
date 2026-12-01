@@ -23,13 +23,21 @@ export const isThemePreference = (value: unknown): value is ThemePreference =>
 export const toThemePreference = (value: unknown): ThemePreference | null =>
   isThemePreference(value) ? value : typeof value === "string" && Object.prototype.hasOwnProperty.call(RETIRED, value) ? RETIRED[value] : null;
 
-const systemTheme = (): ResolvedTheme =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+// System mode follows the time of day in Bangladesh (UTC+6, no daylight
+// saving): Light from 6 AM to 6 PM, Dark at night.
+const BANGLADESH_UTC_OFFSET = 6;
+export const DAY_STARTS_AT = 6;
+export const NIGHT_STARTS_AT = 18;
+
+const systemTheme = (): ResolvedTheme => {
+  const hour = (new Date().getUTCHours() + BANGLADESH_UTC_OFFSET) % 24;
+  return hour >= DAY_STARTS_AT && hour < NIGHT_STARTS_AT ? "light" : "dark";
+};
 
 const resolve = (preference: ThemePreference): ResolvedTheme => (preference === "system" ? systemTheme() : preference);
 
 /** Script run in <head> before the page paints, so there is no theme flash. */
-export const themeInitScript = `(function(){try{var p=localStorage.getItem("${THEME_STORAGE_KEY}");var o=${JSON.stringify(RETIRED)};if(p&&o.hasOwnProperty(p))p=o[p];if(${JSON.stringify(PREFERENCES)}.indexOf(p)<0)p="system";var r=p==="system"?(window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p;var d=document.documentElement;d.setAttribute("data-theme",r);d.setAttribute("data-theme-preference",p);d.style.colorScheme=${JSON.stringify(DARK_THEMES)}.indexOf(r)<0?"light":"dark";}catch(e){}})();`;
+export const themeInitScript = `(function(){try{var p=localStorage.getItem("${THEME_STORAGE_KEY}");var o=${JSON.stringify(RETIRED)};if(p&&o.hasOwnProperty(p))p=o[p];if(${JSON.stringify(PREFERENCES)}.indexOf(p)<0)p="system";var h=(new Date().getUTCHours()+${BANGLADESH_UTC_OFFSET})%24;var r=p==="system"?(h>=${DAY_STARTS_AT}&&h<${NIGHT_STARTS_AT}?"light":"dark"):p;var d=document.documentElement;d.setAttribute("data-theme",r);d.setAttribute("data-theme-preference",p);d.style.colorScheme=${JSON.stringify(DARK_THEMES)}.indexOf(r)<0?"light":"dark";}catch(e){}})();`;
 
 function apply(resolved: ResolvedTheme, preference: ThemePreference, animate: boolean) {
   const root = document.documentElement;
@@ -79,7 +87,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       stored = null;
     }
     const initial = toThemePreference(stored) ?? "system";
-    if (initial !== stored) {
+    // Rewrite only a retired theme (e.g. midnight -> dark); an empty value stays
+    // empty so the default is never saved as if the user had chosen it.
+    if (stored !== null && initial !== stored) {
       try {
         localStorage.setItem(THEME_STORAGE_KEY, initial);
       } catch {
@@ -89,18 +99,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const shown = resolve(initial);
     setPreference(initial);
     setResolved(shown);
-    // Re-apply in case the device setting changed while the page was loading.
+    // Re-apply in case the hour changed while the page was loading.
     apply(shown, initial, false);
   }, []);
 
-  // System mode follows the device setting live.
+  // System mode switches between Light and Dark as day turns to night. Checked
+  // every minute, and when the tab comes back (timers pause while asleep).
   useEffect(() => {
     if (preference !== "system") return;
-    const query = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => activate("system", true);
-    query.addEventListener("change", onChange);
-    return () => query.removeEventListener("change", onChange);
-  }, [preference, activate]);
+    // Only the shown theme changes; the stored preference stays as it was.
+    const check = () => {
+      const shown = systemTheme();
+      if (document.documentElement.getAttribute("data-theme") === shown) return;
+      setResolved(shown);
+      apply(shown, "system", true);
+    };
+    const timer = window.setInterval(check, 60_000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [preference]);
 
   // Keep other tabs in step.
   useEffect(() => {

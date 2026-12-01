@@ -36,6 +36,8 @@ type Question = {
   correctOption: number;
   marks: number;
   rubric: string;
+  // Model answer for written questions; given to the AI evaluator.
+  referenceAnswer: string;
 };
 type Exam = {
   id: string;
@@ -56,7 +58,7 @@ type ExamPayload = {
   published: boolean;
   examDate: string | null;
   instructions: string;
-  questions: Omit<Question, "id">[];
+  questions: (Omit<Question, "id" | "referenceAnswer"> & { referenceAnswer?: string })[];
 };
 
 let nextQuestionId = 0;
@@ -68,6 +70,7 @@ const newQuestion = (): Question => ({
   correctOption: 0,
   marks: 10,
   rubric: "",
+  referenceAnswer: "",
 });
 const plainText = (html: string) =>
   html
@@ -184,7 +187,11 @@ export default function Page() {
       published,
       examDate: examDate ? new Date(examDate).toISOString() : null,
       instructions: instructions.trim(),
-      questions: questions.map(({ id, ...question }) => question),
+      questions: questions.map(({ id, referenceAnswer, ...question }) => ({
+        ...question,
+        // Only written questions have one, and only when filled in.
+        ...(question.type === "DESCRIPTIVE" && plainText(referenceAnswer) ? { referenceAnswer } : {}),
+      })),
     };
     setInviting({
       exam: { title: payload.title, durationMinutes, examDate: payload.examDate, published },
@@ -452,15 +459,32 @@ export default function Page() {
                         </div>
                       </div>
                     ) : (
-                      <div>
-                        <span className={caption}>Evaluation rubric</span>
-                        <ExamRichTextEditor
-                          value={q.rubric}
-                          onChange={(rubric) =>
-                            updateQuestion(q.id, { rubric })
-                          }
-                          placeholder="Describe grading criteria..."
-                        />
+                      <div className="space-y-4">
+                        <div>
+                          <span className={caption}>Evaluation rubric</span>
+                          <ExamRichTextEditor
+                            value={q.rubric}
+                            onChange={(rubric) =>
+                              updateQuestion(q.id, { rubric })
+                            }
+                            placeholder="Describe grading criteria..."
+                          />
+                        </div>
+                        <div>
+                          <span className={caption}>
+                            Reference answer{" "}
+                            <span className="font-medium normal-case tracking-normal text-slate-400">
+                              (optional · helps AI evaluation)
+                            </span>
+                          </span>
+                          <ExamRichTextEditor
+                            value={q.referenceAnswer}
+                            onChange={(referenceAnswer) =>
+                              updateQuestion(q.id, { referenceAnswer })
+                            }
+                            placeholder="A model answer that would earn full marks..."
+                          />
+                        </div>
                       </div>
                     )}
                   </div>

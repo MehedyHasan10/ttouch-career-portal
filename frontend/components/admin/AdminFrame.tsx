@@ -8,7 +8,7 @@ import {
   LayoutDashboard, ClipboardList, BriefcaseBusiness, Building2,
   UsersRound, UserRoundSearch, BookOpenCheck, ListChecks,
   CalendarDays, ShieldCheck, LogOut, Menu, X,
-  ChevronRight, RefreshCw, UserCog, CircleUserRound, Mail, ScrollText, ShieldAlert, Map as MapIcon,
+  ChevronRight, RefreshCw, UserCog, CircleUserRound, Mail, ScrollText, ShieldAlert, Sparkles, Map as MapIcon,
 } from "lucide-react";
 import { post, request } from "@/lib/api";
 import { useSession } from "@/lib/session";
@@ -45,6 +45,7 @@ const navigation = [
 const settingsNavigation = [
   { href: "/admin/settings/email", label: "Email Settings", icon: Mail },
   { href: "/admin/settings/exam-security", label: "Exam Security", icon: ShieldAlert },
+  { href: "/admin/settings/ai", label: "AI Configuration", icon: Sparkles },
   { href: "/admin/settings/audit", label: "Audit Log", icon: ScrollText },
 ];
 

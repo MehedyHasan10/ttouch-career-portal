@@ -34,8 +34,9 @@ import {
 import { HttpError } from "../core/errors.js";
 import { audit } from "../core/audit.js";
 import { linkUserPhotos } from "../core/photos.js";
-import { inviteApplications, resendFailed } from "../core/examInvitations.js";
-import { notifyApplication } from "../core/email/notify.js";
+import { inviteCandidates, resendFailed } from "../core/examInvitations.js";
+import { prepareDescriptiveAnswers, queueAttemptEvaluation, recomputeScore } from "../core/ai/queue.js";
+import { notifyApplication, notifyTalentPool } from "../core/email/notify.js";
 import { notifyUsers } from "../core/notifications.js";
 import { describeDevice } from "../core/device.js";
 import {
@@ -101,6 +102,9 @@ const examInput = z.object({
         correctOption: z.number().int().optional(),
 
         rubric: z.string().optional(),
+
+        // Model answer for descriptive questions (used by AI evaluation).
+        referenceAnswer: z.string().max(20000).optional(),
 
         marks: z.number().int().positive(),
       }),
@@ -228,6 +232,21 @@ router.get(
   }),
 );
 
+/** A candidate's active invitations to this exam (either source), for the selection lists. */
+const invitedToExam = (examId: string | undefined) =>
+  examId
+    ? { where: { examId, status: { not: "FAILED" as const } }, select: { id: true, applicationId: true, talentPoolMemberId: true, status: true } }
+    : false;
+
+/** An invitation to the same exam other than the row's own (e.g. through the talent pool). */
+function invitedElsewhere(
+  invitations: { id: string; applicationId: string | null; talentPoolMemberId: string | null; status: string }[] | undefined,
+  ownId: string | undefined,
+) {
+  const other = invitations?.find((i) => i.id !== ownId);
+  return other ? { source: other.talentPoolMemberId ? "TALENT_POOL" : "APPLICATION", status: other.status } : null;
+}
+
 /** Filters of the candidate selection list (see /api/admin/exams/candidates). */
 function candidateWhere(req: Request): Prisma.ApplicationWhereInput {
   const examId = queryText(req, "examId");
@@ -297,7 +316,7 @@ router.get(
           id: true,
           createdAt: true,
           status: true,
-          user: { select: { id: true, name: true, email: true } },
+          user: { select: { id: true, name: true, email: true, examInvitations: invitedToExam(examId) } },
           job: { select: { id: true, title: true, department: { select: { id: true, name: true } } } },
           examInvitations: examId
             ? { where: { examId }, select: { id: true, status: true, sentAt: true, lastError: true, sendCount: true } }
@@ -310,7 +329,7 @@ router.get(
       db.application.count({ where }),
     ]);
 
-    const users = await linkUserPhotos(applications.map((a) => a.user));
+    const users = await linkUserPhotos(applications.map(({ user: { examInvitations, ...user } }) => user));
 
     res.json(
       paged(
@@ -321,6 +340,7 @@ router.get(
           department: job.department,
           shortlisted: SHORTLISTED_STATUSES.includes(application.status),
           invitation: examInvitations?.[0] ?? null,
+          invitedElsewhere: invitedElsewhere(application.user.examInvitations, examInvitations?.[0]?.id),
         })),
         total,
         params,
@@ -346,7 +366,7 @@ router.get(
     const where: Prisma.ApplicationWhereInput = {
       AND: [
         candidateWhere(req),
-        ...(examId ? [{ examInvitations: { none: { examId, status: { in: invitable } } } }] : []),
+        ...(examId ? [{ user: { examInvitations: { none: { examId, status: { in: invitable } } } } }] : []),
       ],
     };
 
@@ -354,6 +374,130 @@ router.get(
       where,
       select: { id: true },
       orderBy: { createdAt: "desc" },
+      take: MAX_INVITES + 1,
+    });
+
+    res.json({
+      ids: rows.slice(0, MAX_INVITES).map((r) => r.id),
+      truncated: rows.length > MAX_INVITES,
+    });
+  }),
+);
+
+/** Filters of the talent pool selection list (see /api/admin/exams/talent-pool-candidates). */
+function talentPoolWhere(req: Request): Prisma.TalentPoolMemberWhereInput {
+  const examId = queryText(req, "examId");
+  const search = querySearch(req);
+  const departmentId = queryText(req, "departmentId");
+  const status = queryEnum(req, "status", APPLICATION_STATUSES);
+  const invitation = queryEnum(req, "invitation", ["NOT_INVITED", ...INVITATION_STATUSES] as const);
+  const joinedAt = dateRange(req);
+
+  // Same pool as the Talent Pool page (candidates with a CV); suspended
+  // accounts can't sign in, so they can't be invited.
+  const and: Prisma.TalentPoolMemberWhereInput[] = [{ user: { bannedAt: null, resumes: { some: {} } } }];
+
+  if (search)
+    and.push({
+      user: {
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { email: { contains: search, mode: "insensitive" } },
+        ],
+      },
+    });
+  if (departmentId) and.push({ departmentId: departmentId === "UNASSIGNED" ? null : departmentId });
+  if (status) and.push({ status });
+  if (joinedAt) and.push({ joinedAt });
+  if (invitation) {
+    if (!examId) throw new HttpError(400, "The invitation filter needs an exam");
+    and.push(
+      invitation === "NOT_INVITED"
+        ? { examInvitations: { none: { examId } } }
+        : { examInvitations: { some: { examId, status: invitation } } },
+    );
+  }
+
+  return { AND: and };
+}
+
+// Talent pool candidates to choose from when inviting to an exam, with their
+// invitation state for that exam (when examId is given).
+router.get(
+  "/api/admin/exams/talent-pool-candidates",
+
+  auth,
+
+  roles(...staff),
+
+  wrap(async (req, res) => {
+    const params = pageParams(req);
+    const examId = queryText(req, "examId");
+    const where = talentPoolWhere(req);
+    const sort = sortParams(req, ["joinedAt", "name", "status"] as const, "joinedAt");
+    const orderBy: Prisma.TalentPoolMemberOrderByWithRelationInput =
+      sort.key === "name" ? { user: { name: sort.order } } : { [sort.key]: sort.order };
+
+    const [members, total] = await Promise.all([
+      db.talentPoolMember.findMany({
+        where,
+        select: {
+          id: true,
+          joinedAt: true,
+          status: true,
+          skills: true,
+          department: { select: { id: true, name: true } },
+          user: { select: { id: true, name: true, email: true, examInvitations: invitedToExam(examId) } },
+          examInvitations: examId
+            ? { where: { examId }, select: { id: true, status: true, sentAt: true, lastError: true, sendCount: true } }
+            : false,
+        },
+        orderBy: [orderBy, { id: "asc" }],
+        skip: params.skip,
+        take: params.take,
+      }),
+      db.talentPoolMember.count({ where }),
+    ]);
+
+    const users = await linkUserPhotos(members.map(({ user: { examInvitations, ...user } }) => user));
+
+    res.json(
+      paged(
+        members.map(({ examInvitations, ...member }, i) => ({
+          ...member,
+          user: users[i],
+          invitation: examInvitations?.[0] ?? null,
+          invitedElsewhere: invitedElsewhere(member.user.examInvitations, examInvitations?.[0]?.id),
+        })),
+        total,
+        params,
+      ),
+    );
+  }),
+);
+
+// Every talent pool candidate matching the filters that can still be invited.
+router.get(
+  "/api/admin/exams/talent-pool-candidates/ids",
+
+  auth,
+
+  roles(...staff),
+
+  wrap(async (req, res) => {
+    const examId = queryText(req, "examId");
+    const invitable: InvitationStatus[] = ["PENDING", "SENT"];
+    const where: Prisma.TalentPoolMemberWhereInput = {
+      AND: [
+        talentPoolWhere(req),
+        ...(examId ? [{ user: { examInvitations: { none: { examId, status: { in: invitable } } } } }] : []),
+      ],
+    };
+
+    const rows = await db.talentPoolMember.findMany({
+      where,
+      select: { id: true },
+      orderBy: { joinedAt: "desc" },
       take: MAX_INVITES + 1,
     });
 
@@ -393,16 +537,17 @@ router.post(
   roles(...staff),
 
   wrap(async (req, res) => {
-    const { applicationIds } = z
-      .object({
-        applicationIds: z
-          .array(z.string().min(1))
-          .min(1, "Select at least one candidate")
-          .max(MAX_INVITES, `You can invite up to ${MAX_INVITES} candidates at once`),
-      })
+    const ids = z.array(z.string().min(1)).max(MAX_INVITES);
+    const { applicationIds = [], talentPoolMemberIds = [] } = z
+      .object({ applicationIds: ids.optional(), talentPoolMemberIds: ids.optional() })
+      .refine((d) => (d.applicationIds?.length ?? 0) + (d.talentPoolMemberIds?.length ?? 0) > 0, "Select at least one candidate")
+      .refine(
+        (d) => (d.applicationIds?.length ?? 0) + (d.talentPoolMemberIds?.length ?? 0) <= MAX_INVITES,
+        `You can invite up to ${MAX_INVITES} candidates at once`,
+      )
       .parse(req.body);
 
-    const result = await inviteApplications(String(req.params.id), applicationIds, req.user!.id);
+    const result = await inviteCandidates(String(req.params.id), { applicationIds, talentPoolMemberIds }, req.user!.id);
 
     await audit(req, "exam.invitations_sent", {
       entity: "Exam",
@@ -488,6 +633,7 @@ router.get(
           updatedAt: true,
           user: { select: { id: true, name: true, email: true } },
           application: { select: { id: true, status: true, job: { select: { title: true } } } },
+          talentPoolMember: { select: { id: true, status: true, department: { select: { name: true } } } },
           attempt: { select: { status: true, score: true, expiresAt: true } },
         },
         orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
@@ -862,12 +1008,17 @@ router.get(
         },
       },
 
-      exam: true,
+      // Question types and marks, for MCQ / written totals on the review screen.
+      exam: { include: { questions: { select: { id: true, type: true, marks: true } } } },
+      application: { select: { job: { select: { title: true } } } },
+      talentPoolMember: { select: { department: { select: { name: true } } } },
 
       answers: {
         include: {
           question: true,
+          reviewedBy: { select: { id: true, name: true } },
         },
+        orderBy: { question: { order: "asc" } },
       },
     } satisfies Prisma.ExamAttemptInclude;
 
@@ -973,16 +1124,11 @@ router.patch(
         id: answer.id,
       },
 
-      data: d,
+      // A reviewer's marks: the final (approved) marks for this answer.
+      data: { ...d, marksSource: "MANUAL", reviewedAt: new Date(), reviewedById: req.user!.id },
     });
 
-    const answers = await db.answer.findMany({
-      where: {
-        attemptId: answer.attemptId,
-      },
-    });
-
-    const score = answers.reduce((sum, x) => sum + (x.awardedMarks || 0), 0);
+    const score = await recomputeScore(answer.attemptId);
 
     await db.examAttempt.update({
       where: {
@@ -1002,6 +1148,8 @@ router.patch(
   }),
 );
 
+// Queues AI evaluation of every answered descriptive question of an attempt
+// (unanswered ones get 0 without AI). Results arrive in the background.
 router.post(
   "/api/admin/attempts/:id/ai-evaluate",
 
@@ -1011,71 +1159,23 @@ router.post(
 
   wrap(async (req, res) => {
     const attempt = await db.examAttempt.findUnique({
-      where: {
-        id: req.params.id,
-      },
-
-      include: {
-        answers: {
-          include: {
-            question: true,
-          },
-        },
-      },
+      where: { id: String(req.params.id) },
+      select: { id: true, status: true },
     });
 
     if (!attempt || !["SUBMITTED", "REVIEWED"].includes(attempt.status))
-      return res.status(404).json({
-        message: "Submitted attempt not found",
-      });
+      return res.status(404).json({ message: "Submitted attempt not found" });
 
-    const results = [];
+    const summary = await queueAttemptEvaluation(attempt.id, "MANUAL", req.user!.id);
+    if (summary.unavailable) return res.status(409).json({ message: summary.unavailable });
 
-    for (const answer of attempt.answers) {
-      if (answer.question.type !== "DESCRIPTIVE") continue;
-
-      try {
-        const grade = await evaluateAnswer({
-          question: answer.question.prompt,
-
-          rubric:
-            answer.question.rubric || "Assess relevance, accuracy and clarity.",
-
-          answer: answer.textAnswer || "",
-
-          maxMarks: answer.question.marks,
-        });
-
-        await db.answer.update({
-          where: {
-            id: answer.id,
-          },
-
-          data: {
-            aiSuggestedMarks: grade.marks,
-
-            feedback: `AI suggestion (${grade.confidence} confidence): ${grade.feedback}`,
-          },
-        });
-
-        results.push({
-          answerId: answer.id,
-
-          ...grade,
-        });
-      } catch (e) {
-        results.push({
-          answerId: answer.id,
-
-          error: e instanceof Error ? e.message : "Evaluation failed",
-        });
-      }
-    }
-
-    res.json({
-      results,
-
-      message: "AI suggestions generated; human review required",
+    res.status(202).json({
+      ...summary,
+      message: summary.queued
+        ? `${summary.queued} answer${summary.queued === 1 ? "" : "s"} queued for AI evaluation`
+        : summary.busy
+          ? "These answers are already being evaluated"
+          : "No written answers to evaluate",
     });
   }),
 );
@@ -1109,6 +1209,15 @@ router.post(
         message: "Attempt is not awaiting review",
       });
 
+    // Every descriptive question needs an answer row (unanswered ones get 0).
+    await prepareDescriptiveAnswers(a.id);
+    a.answers = await db.answer.findMany({ where: { attemptId: a.id }, include: { question: true } });
+
+    if (a.answers.some((x) => x.question.type === "DESCRIPTIVE" && x.awardedMarks === null))
+      return res.status(400).json({
+        message: "Approve the marks of every written answer before publishing the result",
+      });
+
     if (a.answers.some((x) => x.awardedMarks === null))
       return res.status(400).json({
         message: "Review and mark every answer before finalizing",
@@ -1139,18 +1248,15 @@ router.post(
       link: "/dashboard",
     });
 
-    if (a.applicationId)
-      await notifyApplication("EXAM_RESULT", a.applicationId, {
-        exam_title: a.exam.title,
-
-        exam_score: String(score),
-
-        exam_total_marks: String(a.exam.questions.reduce((n, q) => n + q.marks, 0)),
-
-        exam_pass_mark: String(a.exam.passMark),
-
-        exam_result: score >= a.exam.passMark ? "Passed" : "Not passed",
-      });
+    const resultVars = {
+      exam_title: a.exam.title,
+      exam_score: String(score),
+      exam_total_marks: String(a.exam.questions.reduce((n, q) => n + q.marks, 0)),
+      exam_pass_mark: String(a.exam.passMark),
+      exam_result: score >= a.exam.passMark ? "Passed" : "Not passed",
+    };
+    if (a.applicationId) await notifyApplication("EXAM_RESULT", a.applicationId, resultVars);
+    else if (a.talentPoolMemberId) await notifyTalentPool("EXAM_RESULT", a.talentPoolMemberId, resultVars);
 
     res.json(updated);
   }),

@@ -18,6 +18,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { request, mediaUrl } from "@/lib/api";
+import { statusTone } from "@/lib/statusColors";
 import { MAX_CVS } from "@/lib/candidateFields";
 import { parseSkills } from "@/components/SkillsInput";
 import CvPreviewModal, { type PreviewableResume } from "@/components/CvPreviewModal";
@@ -44,6 +45,7 @@ type Resume = PreviewableResume & {
 };
 
 type PoolMembership = {
+  status?: string;
   joinedAt: string;
   syncedAt: string;
   department: { name: string } | null;
@@ -301,6 +303,11 @@ export default function Dashboard() {
               <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
                 <Sparkles size={18} className="text-primary-600" />
                 Talent Pool
+                {pool?.status && (
+                  <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${statusTone(pool.status).badge}`}>
+                    {pool.status.replaceAll("_", " ")}
+                  </span>
+                )}
               </h2>
               <Link href="/talent-pool" className="text-xs font-semibold text-primary-700 hover:underline">
                 {pool ? "Update details" : "Join now"}

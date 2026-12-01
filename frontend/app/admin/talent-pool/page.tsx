@@ -1,7 +1,9 @@
 "use client";
 import { useMemo, useState } from "react";
-import { API, mediaUrl } from "@/lib/api";
+import { API, mediaUrl, patch } from "@/lib/api";
 import { useAdminData } from "@/components/admin/useAdminData";
+import { useAction } from "@/components/admin/useAction";
+import { applicationStatuses, Status } from "@/components/admin/ui";
 import {
   usePagedList,
   useDebouncedValue,
@@ -29,9 +31,12 @@ type PoolResume = {
   isDefault: boolean;
   createdAt: string;
 };
-// One record per candidate; id/originalName refer to their default CV.
+// One record per candidate; id/originalName refer to their default CV and
+// memberId to the talent pool entry.
 type TalentCV = {
   id: string;
+  memberId?: string;
+  status?: string;
   userId?: string;
   originalName?: string;
   mimeType?: string;
@@ -65,6 +70,7 @@ const SORT_OPTIONS = [
   { value: "joinedAt:asc", label: "Oldest joined" },
   { value: "name:asc", label: "Name (A–Z)" },
   { value: "name:desc", label: "Name (Z–A)" },
+  { value: "status:asc", label: "Status" },
 ];
 // The department the candidate chose when joining the talent pool.
 function getDepartmentNames(cv: TalentCV, departments: Department[]) {
@@ -80,6 +86,8 @@ export default function Page() {
   const departments = (data.departments || []) as Department[];
   const [search, setSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [sortBy, setSortBy] = useState(SORT_OPTIONS[0].value);
@@ -93,12 +101,22 @@ export default function Page() {
     {
       search: debouncedSearch,
       departmentId: departmentFilter,
+      status: statusFilter,
       from: dayStartIso(dateFrom),
       to: dayEndIso(dateTo),
       sort: sortKey,
       order: sortOrder,
     },
   );
+  const action = useAction(list.refresh);
+  async function updateStage(memberId: string, status: string) {
+    setUpdatingId(memberId);
+    try {
+      await action(() => patch(`/admin/talent-pool/${memberId}`, { status }), "Talent pool stage updated");
+    } finally {
+      setUpdatingId(null);
+    }
+  }
   const records = useMemo(
     () =>
       list.items.map((cv) => ({
@@ -174,12 +192,13 @@ export default function Page() {
                 Candidates who opted in to be considered for future openings
               </p>
             </div>
-            {(search || departmentFilter !== "ALL" || dateFrom || dateTo) && (
+            {(search || departmentFilter !== "ALL" || statusFilter !== "ALL" || dateFrom || dateTo) && (
               <button
                 type="button"
                 onClick={() => {
                   setSearch("");
                   setDepartmentFilter("ALL");
+                  setStatusFilter("ALL");
                   setDateFrom("");
                   setDateTo("");
                 }}
@@ -189,7 +208,7 @@ export default function Page() {
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-4 border-b border-slate-100 bg-slate-50/60 px-6 py-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 border-b border-slate-100 bg-slate-50/60 px-6 py-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
                 Search candidates
@@ -226,6 +245,23 @@ export default function Page() {
               </select>
             </label>
             <label className="block">
+              <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">
+                Status
+              </span>
+              <select
+                className={field}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="ALL">All statuses</option>
+                {applicationStatuses.map((status) => (
+                  <option key={status} value={status}>
+                    {status.replaceAll("_", " ")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
                 <span className="mb-2 block text-xs font-bold uppercase tracking-wide text-slate-500">Joined from</span>
                 <input type="date" aria-label="Joined from date" value={dateFrom} max={dateTo || undefined}
                   onChange={(e) => setDateFrom(e.target.value)} className={field} />
@@ -253,17 +289,19 @@ export default function Page() {
             </label>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] table-fixed text-sm">
+            <table className="w-full min-w-[1050px] table-fixed text-sm">
               <colgroup>
-                <col className="w-[29%]" />
-                <col className="w-[23%]" />
+                <col className="w-[27%]" />
+                <col className="w-[17%]" />
+                <col className="w-[14%]" />
+                <col className="w-[14%]" />
                 <col className="w-[28%]" />
-                <col className="w-[20%]" />
               </colgroup>
               <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
                 <tr>
                   <th className="px-6 py-4 text-left">Candidate</th>
                   <th className="px-6 py-4 text-left">Department</th>
+                  <th className="px-6 py-4 text-left">Status</th>
                   <th className="px-6 py-4 text-left">CV Preview</th>
                   <th className="px-6 py-4 text-center">Actions</th>
                 </tr>
@@ -329,6 +367,9 @@ export default function Page() {
                         ))}
                       </div>
                     </td>
+                    <td className="px-6 py-4">
+                      <Status value={cv.status || "APPLIED"} />
+                    </td>
                     <td className="whitespace-nowrap px-6 py-4">
                       {/* The CV submitted to the talent pool (the row itself is CV-shaped). */}
                       <button
@@ -359,6 +400,21 @@ export default function Page() {
                         >
                           <ArrowDownToLine size={17} />
                         </a>
+                        {cv.memberId && (
+                          <select
+                            aria-label={`Update stage for ${cv.user?.name || "candidate"}`}
+                            className="h-9 min-w-[155px] rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700 outline-none focus:border-primary-400"
+                            value={cv.status || "APPLIED"}
+                            disabled={updatingId === cv.memberId}
+                            onChange={(e) => void updateStage(cv.memberId!, e.target.value)}
+                          >
+                            {applicationStatuses.map((status) => (
+                              <option key={status} value={status}>
+                                {status.replaceAll("_", " ")}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     </td>
                   </tr>

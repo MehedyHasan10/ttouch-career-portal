@@ -22,6 +22,7 @@ import { timeAgo, type AppNotification, type NotificationSummary } from "@/lib/n
 const ICONS: Record<string, { icon: LucideIcon; tone: string }> = {
   NEW_APPLICATION: { icon: ClipboardList, tone: "bg-indigo-50 text-indigo-600" },
   TALENT_POOL: { icon: UserRoundSearch, tone: "bg-emerald-50 text-emerald-600" },
+  TALENT_POOL_STATUS: { icon: UserRoundSearch, tone: "bg-emerald-50 text-emerald-600" },
   EXAM_SUBMITTED: { icon: BookOpenCheck, tone: "bg-amber-50 text-amber-600" },
   APPLICATION_STATUS: { icon: BriefcaseBusiness, tone: "bg-indigo-50 text-indigo-600" },
   EXAM_INVITATION: { icon: FileQuestion, tone: "bg-violet-50 text-violet-600" },

@@ -1,12 +1,26 @@
 import { Router } from "express";
-import type { Prisma } from "@prisma/client";
+import { ApplicationStatus, type Prisma } from "@prisma/client";
 import { db, auth, roles, staff, wrap, z } from "../core/shared.js";
-import { isPaged, pageParams, paged, queryText, dateRange, sortParams, escapeLike } from "../core/pagination.js";
+import { isPaged, pageParams, paged, queryText, queryEnum, dateRange, sortParams, escapeLike } from "../core/pagination.js";
 import { skillList, lastDegree, passingYear, phone } from "../core/candidate.js";
-import { notifyStaff } from "../core/notifications.js";
+import { notifyStaff, notifyUsers } from "../core/notifications.js";
 import { usersWithPhotos, userPhotoPath } from "../core/photos.js";
 
 const router = Router();
+
+// Talent pool candidates move through the same stages as applications.
+const STATUSES = Object.values(ApplicationStatus);
+
+// What the candidate is told in-app when staff change their stage.
+const STATUS_MESSAGES: Record<ApplicationStatus, (department: string) => string> = {
+  APPLIED: (d) => `Your talent pool profile for ${d} is back in review.`,
+  SHORTLISTED: (d) => `Good news — you have been shortlisted from our talent pool for ${d}.`,
+  EXAM_INVITED: (d) => `You have been invited to an online exam for ${d} from our talent pool.`,
+  EXAM_COMPLETED: (d) => `Your exam for ${d} has been received.`,
+  INTERVIEW: (d) => `Your talent pool profile for ${d} has moved to the interview stage.`,
+  REJECTED: (d) => `Your talent pool profile for ${d} was not selected this time.`,
+  HIRED: (d) => `Congratulations! You have been selected from our talent pool for ${d}.`,
+};
 
 const mineInclude = {
   department: { select: { id: true, name: true } },
@@ -146,8 +160,8 @@ const adminInclude = {
 
 // Full array (sorted by last update) and, with `page`/`pageSize`, the admin
 // list: `search` (name, email, phone, skills, degree, department, CV file
-// names), `departmentId` ("UNASSIGNED" for none), `from`/`to` on joinedAt and
-// `sort` = syncedAt | joinedAt | name. Extra: `poolTotal`.
+// names), `departmentId` ("UNASSIGNED" for none), `status`, `from`/`to` on
+// joinedAt and `sort` = syncedAt | joinedAt | name | status. Extra: `poolTotal`.
 router.get(
   "/api/admin/talent-pool",
 
@@ -181,6 +195,7 @@ router.get(
           lastDegree: member.lastDegree,
           passingYear: member.passingYear,
           coverLetter: member.coverLetter,
+          status: member.status,
           submittedResumeId: member.resumeId,
           user: {
             ...user,
@@ -204,8 +219,9 @@ router.get(
     const params = pageParams(req);
     const search = queryText(req, "search");
     const departmentId = queryText(req, "departmentId");
+    const status = queryEnum(req, "status", STATUSES);
     const joinedAt = dateRange(req, "from", "to");
-    const sort = sortParams(req, ["syncedAt", "joinedAt", "name"] as const, "syncedAt", "desc");
+    const sort = sortParams(req, ["syncedAt", "joinedAt", "name", "status"] as const, "syncedAt", "desc");
 
     // Escaped for LIKE; the exact skills match below uses the raw text.
     const contains = (value: string) => ({ contains: escapeLike(value), mode: "insensitive" as const });
@@ -232,6 +248,7 @@ router.get(
             ]
           : []),
         ...(departmentId ? [{ departmentId: departmentId === "UNASSIGNED" ? null : departmentId }] : []),
+        ...(status ? [{ status }] : []),
         ...(joinedAt ? [{ joinedAt }] : []),
       ],
     };
@@ -252,6 +269,49 @@ router.get(
     ]);
 
     res.json(paged(await toRows(members), total, params, { poolTotal }));
+  }),
+);
+
+// Move a talent pool candidate to another stage; the candidate is notified in-app.
+router.patch(
+  "/api/admin/talent-pool/:id",
+
+  auth,
+
+  roles(...staff),
+
+  wrap(async (req, res) => {
+    const { status } = z
+      .object({
+        status: z.enum(STATUSES as [ApplicationStatus, ...ApplicationStatus[]], {
+          errorMap: () => ({ message: "Choose a valid stage" }),
+        }),
+      })
+      .parse(req.body);
+
+    const previous = await db.talentPoolMember.findUnique({
+      where: { id: String(req.params.id) },
+      select: { status: true },
+    });
+
+    if (!previous)
+      return res.status(404).json({ message: "Talent pool candidate not found" });
+
+    const member = await db.talentPoolMember.update({
+      where: { id: String(req.params.id) },
+      data: { status },
+      select: { id: true, userId: true, status: true, department: { select: { name: true } } },
+    });
+
+    if (previous.status !== status)
+      await notifyUsers([member.userId], {
+        type: "TALENT_POOL_STATUS",
+        title: "Talent pool update",
+        body: STATUS_MESSAGES[status](member.department?.name ?? "your preferred department"),
+        link: "/talent-pool",
+      });
+
+    res.json({ id: member.id, status: member.status });
   }),
 );
 

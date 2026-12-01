@@ -113,6 +113,48 @@ export async function applicationVars(applicationId: string) {
 }
 
 /**
+ * Template variables for a talent pool candidate, so templates written for
+ * applications read naturally ("your application for our talent pool (IT)").
+ */
+export async function talentPoolVars(memberId: string) {
+  const member = await db.talentPoolMember.findUnique({
+    where: { id: memberId },
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+      department: { select: { name: true } },
+    },
+  });
+  if (!member) return null;
+  const department = member.department?.name || "";
+  return {
+    member,
+    vars: {
+      candidate_name: member.user.name,
+      candidate_email: member.user.email,
+      job_title: department ? `our talent pool (${department})` : "our talent pool",
+      department,
+      application_date: formatDate(member.joinedAt),
+      application_status: STATUS_LABELS[member.status],
+    } as Record<string, string>,
+  };
+}
+
+/** Emails a talent pool candidate. Never throws (like notifyApplication). */
+export async function notifyTalentPool(key: TemplateKey, memberId: string, extra: Record<string, string> = {}) {
+  try {
+    const found = await talentPoolVars(memberId);
+    if (!found) return;
+    await sendTemplate(key, {
+      to: found.member.user.email,
+      userId: found.member.user.id,
+      vars: { ...found.vars, ...extra },
+    });
+  } catch (error) {
+    console.error(`[email] could not send ${key} for talent pool member ${memberId}`, error);
+  }
+}
+
+/**
  * Emails the candidate of an application. Never throws: a notification
  * problem must not undo the action that triggered it.
  */

@@ -1,14 +1,15 @@
 import crypto from "node:crypto";
-import { Prisma, type Exam } from "@prisma/client";
+import { Prisma, type ApplicationStatus, type Exam } from "@prisma/client";
 import { db, origin } from "./shared.js";
 import { HttpError } from "./errors.js";
-import { applicationVars, formatDateTime, getTemplate, sendTemplate } from "./email/notify.js";
+import { applicationVars, formatDateTime, getTemplate, sendTemplate, talentPoolVars } from "./email/notify.js";
 import { getEmailSettings } from "./email/settings.js";
 import { notifyUsers } from "./notifications.js";
 
-// Exam invitations: one per exam and application. Each send creates (or
-// re-keys) the candidate's exam attempt, so the emailed link is the only copy
-// of the access token; resending a failed invitation issues a new link.
+// Exam invitations: one per exam and application, or per exam and talent pool
+// entry (a candidate is never invited to the same exam twice). Each send
+// creates (or re-keys) the candidate's exam attempt, so the emailed link is the
+// only copy of the access token; resending a failed invitation issues a new link.
 
 export const LINK_VALID_DAYS = 7;
 
@@ -30,15 +31,29 @@ export async function invitationBlocker() {
   return null;
 }
 
-type Skipped = { applicationId: string; reason: string };
+export type InviteTargets = { applicationIds?: string[]; talentPoolMemberIds?: string[] };
+type Skipped = { applicationId?: string; talentPoolMemberId?: string; reason: string };
+
+/** One candidate to invite: from a job application or from the talent pool. */
+type Target = {
+  kind: "application" | "talentPool";
+  id: string;
+  userId: string;
+  status: ApplicationStatus;
+  banned: boolean;
+};
+
+const keyOf = (t: Pick<Target, "kind" | "id">) =>
+  t.kind === "application" ? { applicationId: t.id } : { talentPoolMemberId: t.id };
 
 /**
- * Invites the given applications to an exam. Already-invited applications are
- * skipped (failed ones are retried), suspended candidates are skipped, and a
- * draft exam is published. Emails are queued; their delivery updates each
+ * Invites applications and/or talent pool candidates to an exam. Already
+ * invited candidates are skipped (failed invitations are retried), as are
+ * suspended accounts and anyone already invited to this exam the other way.
+ * A draft exam is published. Emails are queued; their delivery updates each
  * invitation's status.
  */
-export async function inviteApplications(examId: string, applicationIds: string[], actorId: string) {
+export async function inviteCandidates(examId: string, targets: InviteTargets, actorId: string) {
   const blocker = await invitationBlocker();
   if (blocker) throw new HttpError(400, blocker);
 
@@ -50,19 +65,24 @@ export async function inviteApplications(examId: string, applicationIds: string[
 
   if (!exam.published) await db.exam.update({ where: { id: exam.id }, data: { published: true } });
 
-  const ids = [...new Set(applicationIds)];
-  const [applications, existing] = await Promise.all([
-    db.application.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, userId: true, status: true, user: { select: { bannedAt: true } } },
-    }),
-    db.examInvitation.findMany({
-      where: { examId, applicationId: { in: ids } },
-      include: { attempt: { select: { status: true } } },
-    }),
+  const applicationIds = [...new Set(targets.applicationIds ?? [])];
+  const memberIds = [...new Set(targets.talentPoolMemberIds ?? [])];
+  const select = { id: true, userId: true, status: true, user: { select: { bannedAt: true } } } as const;
+  const [applications, members] = await Promise.all([
+    applicationIds.length ? db.application.findMany({ where: { id: { in: applicationIds } }, select }) : [],
+    memberIds.length ? db.talentPoolMember.findMany({ where: { id: { in: memberIds } }, select }) : [],
   ]);
-  const applicationById = new Map(applications.map((a) => [a.id, a]));
-  const invitationByApplication = new Map(existing.map((i) => [i.applicationId, i]));
+  const toTarget = (kind: Target["kind"]) => (row: (typeof applications)[number]): [string, Target] => [
+    `${kind}:${row.id}`,
+    { kind, id: row.id, userId: row.userId, status: row.status, banned: Boolean(row.user.bannedAt) },
+  ];
+  const found = new Map<string, Target>([...applications.map(toTarget("application")), ...members.map(toTarget("talentPool"))]);
+
+  // Every invitation to this exam of the candidates involved, from either source.
+  const existing = await db.examInvitation.findMany({
+    where: { examId, userId: { in: [...new Set([...found.values()].map((t) => t.userId))] } },
+    include: { attempt: { select: { status: true } } },
+  });
 
   const totalMarks = exam.questions.reduce((sum, q) => sum + q.marks, 0);
   const examVars = {
@@ -76,26 +96,41 @@ export async function inviteApplications(examId: string, applicationIds: string[
 
   const batchId = crypto.randomUUID();
   const skipped: Skipped[] = [];
+  const invitedUsers = new Set<string>();
   let queued = 0;
 
-  for (const applicationId of ids) {
-    const application = applicationById.get(applicationId);
-    const previous = invitationByApplication.get(applicationId);
+  const requested: Pick<Target, "kind" | "id">[] = [
+    ...applicationIds.map((id) => ({ kind: "application" as const, id })),
+    ...memberIds.map((id) => ({ kind: "talentPool" as const, id })),
+  ];
 
-    if (!application) {
-      skipped.push({ applicationId, reason: "Application not found" });
+  for (const request of requested) {
+    const key = keyOf(request);
+    const target = found.get(`${request.kind}:${request.id}`);
+    if (!target) {
+      skipped.push({ ...key, reason: request.kind === "application" ? "Application not found" : "Talent pool candidate not found" });
       continue;
     }
-    if (application.user.bannedAt) {
-      skipped.push({ applicationId, reason: "Candidate account is suspended" });
+    const previous = existing.find((i) =>
+      target.kind === "application" ? i.applicationId === target.id : i.talentPoolMemberId === target.id,
+    );
+    // Already invited to this exam the other way, or earlier in this send.
+    const elsewhere = existing.some((i) => i.userId === target.userId && i !== previous && i.status !== "FAILED");
+
+    if (target.banned) {
+      skipped.push({ ...key, reason: "Candidate account is suspended" });
+      continue;
+    }
+    if (invitedUsers.has(target.userId) || elsewhere) {
+      skipped.push({ ...key, reason: "Already invited to this exam (application or talent pool)" });
       continue;
     }
     if (previous && previous.status !== "FAILED") {
-      skipped.push({ applicationId, reason: "Already invited" });
+      skipped.push({ ...key, reason: "Already invited" });
       continue;
     }
     if (previous?.attempt && previous.attempt.status !== "INVITED") {
-      skipped.push({ applicationId, reason: "Candidate has already started this exam" });
+      skipped.push({ ...key, reason: "Candidate has already started this exam" });
       continue;
     }
 
@@ -116,8 +151,8 @@ export async function inviteApplications(examId: string, applicationIds: string[
           const attempt = await tx.examAttempt.create({
             data: {
               examId: exam.id,
-              userId: application.userId,
-              applicationId,
+              userId: target.userId,
+              ...key,
               tokenHash: hashToken(token),
               expiresAt,
             },
@@ -141,8 +176,8 @@ export async function inviteApplications(examId: string, applicationIds: string[
           : await tx.examInvitation.create({
               data: {
                 examId: exam.id,
-                applicationId,
-                userId: application.userId,
+                ...key,
+                userId: target.userId,
                 attemptId,
                 batchId,
                 lastJobId: jobId,
@@ -150,28 +185,34 @@ export async function inviteApplications(examId: string, applicationIds: string[
               },
             });
 
-        if (application.status === "APPLIED" || application.status === "SHORTLISTED")
-          await tx.application.update({ where: { id: applicationId }, data: { status: "EXAM_INVITED" } });
+        // Early-stage candidates move to "Exam invited".
+        if (target.status === "APPLIED" || target.status === "SHORTLISTED") {
+          if (target.kind === "application")
+            await tx.application.update({ where: { id: target.id }, data: { status: "EXAM_INVITED" } });
+          else await tx.talentPoolMember.update({ where: { id: target.id }, data: { status: "EXAM_INVITED" } });
+        }
 
         return invitation.id;
       });
     } catch (error) {
-      // Another admin invited the same application at the same moment.
+      // Another admin invited the same candidate at the same moment.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        skipped.push({ applicationId, reason: "Already invited" });
+        skipped.push({ ...key, reason: "Already invited" });
         continue;
       }
       throw error;
     }
+    invitedUsers.add(target.userId);
 
     try {
-      const found = await applicationVars(applicationId);
-      if (!found) throw new Error("Application not found");
+      const details = target.kind === "application" ? await applicationVars(target.id) : await talentPoolVars(target.id);
+      if (!details) throw new Error("Candidate not found");
+      const user = "application" in details ? details.application.user : details.member.user;
       await sendTemplate("EXAM_INVITATION", {
-        to: found.application.user.email,
-        userId: found.application.user.id,
+        to: user.email,
+        userId: user.id,
         vars: {
-          ...found.vars,
+          ...details.vars,
           ...examVars,
           exam_link: `${origin}/exam/${token}`,
           exam_link_expires: formatDateTime(expiresAt),
@@ -179,7 +220,7 @@ export async function inviteApplications(examId: string, applicationIds: string[
         examInvitationId: invitationId,
         jobId,
       });
-      await notifyUsers([application.userId], {
+      await notifyUsers([target.userId], {
         type: "EXAM_INVITATION",
         title: "Online exam invitation",
         body: `You are invited to take “${exam.title}”. Your personal exam link was sent to your email.`,
@@ -191,7 +232,7 @@ export async function inviteApplications(examId: string, applicationIds: string[
         where: { id: invitationId },
         data: { status: "FAILED", lastError: error instanceof Error ? error.message : String(error) },
       });
-      skipped.push({ applicationId, reason: "Could not queue the email" });
+      skipped.push({ ...key, reason: "Could not queue the email" });
     }
   }
 
@@ -211,8 +252,15 @@ export async function resendFailed(
       ...(filter.invitationIds ? { id: { in: filter.invitationIds } } : {}),
       ...(filter.batchId ? { batchId: filter.batchId } : {}),
     },
-    select: { applicationId: true },
+    select: { applicationId: true, talentPoolMemberId: true },
   });
   if (!failed.length) throw new HttpError(400, "There are no failed invitations to resend");
-  return inviteApplications(examId, failed.map((f) => f.applicationId), actorId);
+  return inviteCandidates(
+    examId,
+    {
+      applicationIds: failed.flatMap((f) => (f.applicationId ? [f.applicationId] : [])),
+      talentPoolMemberIds: failed.flatMap((f) => (f.talentPoolMemberId ? [f.talentPoolMemberId] : [])),
+    },
+    actorId,
+  );
 }

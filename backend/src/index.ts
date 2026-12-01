@@ -18,9 +18,11 @@ import statsRoutes from "./routes/stats.js";
 import notificationsRoutes from "./routes/notifications.js";
 import examSecurityRoutes from "./routes/examSecurity.js";
 import heatmapRoutes from "./routes/heatmap.js";
+import aiEvaluationRoutes from "./routes/aiEvaluation.js";
 import { startExamSweeper } from "./core/examRuntime.js";
 import { relocateApplications } from "./core/applicationGeo.js";
 import { startEmailWorker } from "./core/email/queue.js";
+import { startAiWorker } from "./core/ai/queue.js";
 
 app.use(authRoutes);
 app.use(departmentsRoutes);
@@ -38,6 +40,7 @@ app.use(statsRoutes);
 app.use(notificationsRoutes);
 app.use(examSecurityRoutes);
 app.use(heatmapRoutes);
+app.use(aiEvaluationRoutes);
 
 registerErrorHandler();
 
@@ -49,6 +52,9 @@ app.listen(Number(process.env.PORT || 5005), () =>
 
 // Delivers queued emails in the background, with retries.
 startEmailWorker();
+
+// Evaluates queued descriptive answers with AI (Groq), with retries.
+startAiWorker();
 
 // Submits exams whose time ran out, using their saved answers.
 startExamSweeper();

@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { ApiError, post, request, mediaUrl } from "@/lib/api";
+import { statusTone } from "@/lib/statusColors";
 import {
   MAX_CVS,
   PASSING_YEARS,
@@ -57,6 +58,8 @@ type Membership = {
   lastDegree: string | null;
   passingYear: number | null;
   coverLetter: string | null;
+  // Recruitment stage set by our team (same stages as applications).
+  status?: string;
 };
 
 type FormValues = CandidateFormValues & { departmentId: string };
@@ -375,12 +378,17 @@ export default function TalentPool() {
             <div>
               <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <CheckCircle2 size={22} className="shrink-0 text-emerald-600" />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-emerald-900">You&apos;re in our talent pool</p>
                   <p className="mt-1 text-sm text-emerald-700">
                     We&apos;ll consider you when a suitable opening comes up.
                   </p>
                 </div>
+                {membership.status && (
+                  <span className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ring-1 ring-inset ${statusTone(membership.status).badge}`}>
+                    {membership.status.replaceAll("_", " ")}
+                  </span>
+                )}
               </div>
 
               <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-2">

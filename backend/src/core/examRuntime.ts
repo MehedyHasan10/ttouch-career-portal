@@ -2,6 +2,7 @@ import type { Question } from "@prisma/client";
 import { db } from "./shared.js";
 import { HttpError } from "./errors.js";
 import { notifyStaff } from "./notifications.js";
+import { onAttemptSubmitted } from "./ai/queue.js";
 
 // Server-side exam lifecycle: the deadline is derived from when the attempt
 // started, never from the browser, and an attempt is finalized exactly once.
@@ -93,6 +94,11 @@ export async function finalizeAttempt(attemptId: string, reason: SubmitReason, a
         where: { id: attempt.applicationId, status: { in: ["APPLIED", "SHORTLISTED", "EXAM_INVITED"] } },
         data: { status: "EXAM_COMPLETED" },
       });
+    if (attempt.talentPoolMemberId)
+      await tx.talentPoolMember.updateMany({
+        where: { id: attempt.talentPoolMemberId, status: { in: ["APPLIED", "SHORTLISTED", "EXAM_INVITED"] } },
+        data: { status: "EXAM_COMPLETED" },
+      });
     return true;
   });
 
@@ -106,6 +112,9 @@ export async function finalizeAttempt(attemptId: string, reason: SubmitReason, a
       body: `${candidate?.name ?? "A candidate"} ${how} “${attempt.exam.title}”.`,
       link: "/admin/grading",
     });
+    // Descriptive answers: 0 marks for unanswered ones, AI evaluation queued
+    // for the rest. Runs in the background and never affects the submission.
+    void onAttemptSubmitted(attemptId).catch((e) => console.error("[ai] couldn't queue evaluation", e));
   }
   return finalized;
 }

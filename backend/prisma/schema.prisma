@@ -49,6 +49,16 @@ enum InvitationStatus {
   FAILED
 }
 
+// AI evaluation of a descriptive answer (see core/ai).
+enum AiEvaluationStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  // Not sent to the AI: unanswered (zero marks).
+  SKIPPED
+}
+
 enum ExamStatus {
   INVITED
   STARTED
@@ -86,6 +96,7 @@ model User {
   examInvitations ExamInvitation[]
   emailJobs       EmailJob[]
   auditLogs       AuditLog[]
+  reviewedAnswers Answer[]          @relation("AnswerReviewer")
   notifications   Notification[]
 }
 
@@ -204,51 +215,56 @@ model Exam {
 }
 
 model Question {
-  id            String       @id @default(cuid())
-  examId        String
-  exam          Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
-  prompt        String       @db.Text
-  type          QuestionType
-  options       Json?
-  correctOption Int?
-  rubric        String?      @db.Text
-  marks         Int
-  order         Int          @default(0)
-  answers       Answer[]
+  id              String       @id @default(cuid())
+  examId          String
+  exam            Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  prompt          String       @db.Text
+  type            QuestionType
+  options         Json?
+  correctOption   Int?
+  rubric          String?      @db.Text
+  // Model answer for descriptive questions, given to the AI evaluator.
+  referenceAnswer String?      @db.Text
+  marks           Int
+  order           Int          @default(0)
+  answers         Answer[]
 
   @@index([examId])
 }
 
 model ExamAttempt {
-  id              String          @id @default(cuid())
-  examId          String
-  exam            Exam            @relation(fields: [examId], references: [id])
-  userId          String
-  user            User            @relation(fields: [userId], references: [id])
-  applicationId   String?
-  application     Application?    @relation(fields: [applicationId], references: [id])
-  tokenHash       String          @unique
-  expiresAt       DateTime
-  startedAt       DateTime?
-  submittedAt     DateTime?
-  status          ExamStatus      @default(INVITED)
-  score           Float?
-  reviewerNotes   String?         @db.Text
-  activityLog     Json?
-  lastSavedAt     DateTime?
+  id                 String            @id @default(cuid())
+  examId             String
+  exam               Exam              @relation(fields: [examId], references: [id])
+  userId             String
+  user               User              @relation(fields: [userId], references: [id])
+  applicationId      String?
+  application        Application?      @relation(fields: [applicationId], references: [id])
+  // Set when invited from the talent pool.
+  talentPoolMemberId String?
+  talentPoolMember   TalentPoolMember? @relation(fields: [talentPoolMemberId], references: [id], onDelete: SetNull)
+  tokenHash          String            @unique
+  expiresAt          DateTime
+  startedAt          DateTime?
+  submittedAt        DateTime?
+  status             ExamStatus        @default(INVITED)
+  score              Float?
+  reviewerNotes      String?           @db.Text
+  activityLog        Json?
+  lastSavedAt        DateTime?
   // The one browser session allowed to take the exam (see core/examSession.ts).
-  activeSessionId String?
-  lastHeartbeatAt DateTime?
-  violationCount  Int             @default(0)
+  activeSessionId    String?
+  lastHeartbeatAt    DateTime?
+  violationCount     Int               @default(0)
   // MANUAL | TIME_EXPIRED | VIOLATIONS
-  submitReason    String?
-  autoSubmitted   Boolean         @default(false)
+  submitReason       String?
+  autoSubmitted      Boolean           @default(false)
   // Device and IP the exam was started from.
-  startDevice     Json?
-  violations      ExamViolation[]
-  answers         Answer[]
-  invitation      ExamInvitation?
-  createdAt       DateTime        @default(now())
+  startDevice        Json?
+  violations         ExamViolation[]
+  answers            Answer[]
+  invitation         ExamInvitation?
+  createdAt          DateTime          @default(now())
 
   @@index([examId])
   @@index([userId])
@@ -256,18 +272,74 @@ model ExamAttempt {
 }
 
 model Answer {
-  id               String      @id @default(cuid())
-  attemptId        String
-  attempt          ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  questionId       String
-  question         Question    @relation(fields: [questionId], references: [id])
-  selectedOption   Int?
-  textAnswer       String?     @db.Text
-  awardedMarks     Float?
+  id             String      @id @default(cuid())
+  attemptId      String
+  attempt        ExamAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId     String
+  question       Question    @relation(fields: [questionId], references: [id])
+  selectedOption Int?
+  textAnswer     String?     @db.Text
+  // Final marks: automatic for MCQs; for descriptive answers set only when a
+  // reviewer approves the AI suggestion or enters marks (see marksSource).
+  awardedMarks   Float?
+  // Reviewer feedback.
+  feedback       String?     @db.Text
+
+  // AI evaluation (descriptive answers only); a suggestion until approved.
   aiSuggestedMarks Float?
-  feedback         String?     @db.Text
+  aiStatus         AiEvaluationStatus?
+  aiFeedback       String?             @db.Text
+  aiCorrectPoints  Json?
+  aiMissingPoints  Json?
+  // low | medium | high
+  aiConfidence     String?
+  // en | bn | mixed | other
+  aiLanguage       String?
+  // Warnings for the reviewer, e.g. "possible_prompt_injection".
+  aiFlags          Json?
+  aiModel          String?
+  aiEvaluatedAt    DateTime?
+  aiError          String?             @db.Text
+
+  // How awardedMarks was approved: AI (suggestion accepted), MANUAL, or AUTO
+  // (unanswered, zero). Null for MCQs and answers not yet approved.
+  marksSource   String?
+  reviewedAt    DateTime?
+  reviewedById  String?
+  reviewedBy    User?          @relation("AnswerReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  aiEvaluations AiEvaluation[]
 
   @@unique([attemptId, questionId])
+}
+
+// One request to evaluate a descriptive answer with AI. Also the work queue:
+// a background worker processes PENDING rows with retries.
+model AiEvaluation {
+  id               String             @id @default(cuid())
+  answerId         String
+  answer           Answer             @relation(fields: [answerId], references: [id], onDelete: Cascade)
+  status           AiEvaluationStatus @default(PENDING)
+  // AUTO (after submission) | MANUAL (re-evaluate) | RETRY
+  trigger          String
+  requestedById    String?
+  attempts         Int                @default(0)
+  maxAttempts      Int                @default(4)
+  nextAttemptAt    DateTime           @default(now())
+  lockedAt         DateTime?
+  provider         String             @default("groq")
+  model            String?
+  suggestedMarks   Float?
+  promptTokens     Int?
+  completionTokens Int?
+  totalTokens      Int?
+  latencyMs        Int?
+  lastError        String?            @db.Text
+  createdAt        DateTime           @default(now())
+  completedAt      DateTime?
+
+  @@index([status, nextAttemptAt])
+  @@index([answerId])
+  @@index([createdAt])
 }
 
 model Interview {
@@ -292,23 +364,28 @@ model Interview {
 // One row per candidate who opted in to be considered for future openings
 // (userId is unique, so a resubmission updates the same record).
 model TalentPoolMember {
-  id           String      @id @default(cuid())
-  userId       String      @unique
-  user         User        @relation(fields: [userId], references: [id])
+  id              String            @id @default(cuid())
+  userId          String            @unique
+  user            User              @relation(fields: [userId], references: [id])
   // Department the candidate wants to be considered for.
-  departmentId String?
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  resumeId     String?
-  resume       Resume?     @relation(fields: [resumeId], references: [id], onDelete: SetNull)
-  skills       String[]    @default([])
-  lastDegree   String?
-  passingYear  Int?
-  coverLetter  String?     @db.Text
-  joinedAt     DateTime    @default(now())
-  syncedAt     DateTime    @default(now())
+  departmentId    String?
+  department      Department?       @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  resumeId        String?
+  resume          Resume?           @relation(fields: [resumeId], references: [id], onDelete: SetNull)
+  skills          String[]          @default([])
+  lastDegree      String?
+  passingYear     Int?
+  coverLetter     String?           @db.Text
+  // Recruitment stage set by staff (same stages as applications).
+  status          ApplicationStatus @default(APPLIED)
+  examInvitations ExamInvitation[]
+  examAttempts    ExamAttempt[]
+  joinedAt        DateTime          @default(now())
+  syncedAt        DateTime          @default(now())
 
   @@index([departmentId])
   @@index([resumeId])
+  @@index([status])
 }
 
 // One row per sign-in. The session id is carried in the auth token, so
@@ -397,29 +474,34 @@ model EmailJob {
 
 // One invitation per exam and application; resending reuses the row.
 model ExamInvitation {
-  id            String           @id @default(cuid())
-  examId        String
-  exam          Exam             @relation(fields: [examId], references: [id], onDelete: Cascade)
-  applicationId String
-  application   Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  userId        String
-  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  attemptId     String?          @unique
-  attempt       ExamAttempt?     @relation(fields: [attemptId], references: [id], onDelete: SetNull)
-  status        InvitationStatus @default(PENDING)
+  id                 String            @id @default(cuid())
+  examId             String
+  exam               Exam              @relation(fields: [examId], references: [id], onDelete: Cascade)
+  // The candidate was invited from a job application or from the talent pool
+  // (exactly one of the two is set).
+  applicationId      String?
+  application        Application?      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  talentPoolMemberId String?
+  talentPoolMember   TalentPoolMember? @relation(fields: [talentPoolMemberId], references: [id], onDelete: Cascade)
+  userId             String
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attemptId          String?           @unique
+  attempt            ExamAttempt?      @relation(fields: [attemptId], references: [id], onDelete: SetNull)
+  status             InvitationStatus  @default(PENDING)
   // Groups the invitations of one send, so the sender can follow its progress.
-  batchId       String
+  batchId            String
   // Latest email for this invitation; its outcome is mirrored in status.
-  lastJobId     String?
-  sendCount     Int              @default(1)
-  lastError     String?          @db.Text
-  sentAt        DateTime?
-  invitedById   String?
-  emailJobs     EmailJob[]
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  lastJobId          String?
+  sendCount          Int               @default(1)
+  lastError          String?           @db.Text
+  sentAt             DateTime?
+  invitedById        String?
+  emailJobs          EmailJob[]
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
 
   @@unique([examId, applicationId])
+  @@unique([examId, talentPoolMemberId])
   @@index([batchId])
   @@index([examId, status])
 }
@@ -497,4 +579,20 @@ model ExamViolation {
   createdAt DateTime    @default(now())
 
   @@index([attemptId, createdAt])
+}
+
+// AI evaluation settings (one row, id "default"). The API key is only read
+// from the environment (GROQ_API_KEY) and never stored or returned.
+model AiSettings {
+  id             String    @id @default("default")
+  enabled        Boolean   @default(true)
+  // Evaluate descriptive answers automatically when an exam is submitted.
+  autoEvaluate   Boolean   @default(true)
+  // Overrides GROQ_MODEL / the default model when set.
+  model          String?
+  lastTestAt     DateTime?
+  lastTestOk     Boolean?
+  lastTestDetail String?   @db.Text
+  updatedById    String?
+  updatedAt      DateTime  @updatedAt
 }

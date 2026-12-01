@@ -17,7 +17,9 @@ type Invitation = {
   createdAt: string;
   updatedAt: string;
   user: { id: string; name: string; email: string };
-  application: { id: string; status: string; job: { title: string } };
+  // Invited from a job application or from the talent pool.
+  application: { id: string; status: string; job: { title: string } } | null;
+  talentPoolMember?: { id: string; status: string; department: { name: string } | null } | null;
   attempt: { status: string; score: number | null; expiresAt: string } | null;
 };
 
@@ -139,7 +141,16 @@ export default function InvitationHistoryModal({
                   <p className="font-semibold text-slate-900">{inv.user.name}</p>
                   <p className="text-xs text-slate-500">{inv.user.email}</p>
                 </td>
-                <td className="px-3 py-3 text-slate-700">{inv.application.job.title}</td>
+                <td className="px-3 py-3 text-slate-700">
+                  {inv.application ? (
+                    inv.application.job.title
+                  ) : (
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700">Talent pool</span>
+                      {inv.talentPoolMember?.department?.name ?? ""}
+                    </span>
+                  )}
+                </td>
                 <td className="px-3 py-3">
                   <span className={`whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold ${STATUS_STYLES[inv.status]}`}>
                     {STATUS_LABELS[inv.status]}
