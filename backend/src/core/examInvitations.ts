@@ -223,8 +223,8 @@ export async function inviteCandidates(examId: string, targets: InviteTargets, a
       await notifyUsers([target.userId], {
         type: "EXAM_INVITATION",
         title: "Online exam invitation",
-        body: `You are invited to take “${exam.title}”. Your personal exam link was sent to your email.`,
-        link: "/dashboard",
+        body: `You are invited to take “${exam.title}”. Your personal exam link is on its way to your email; once it arrives you can also start the exam from My Exams.`,
+        link: "/dashboard/exams",
       });
       queued++;
     } catch (error) {

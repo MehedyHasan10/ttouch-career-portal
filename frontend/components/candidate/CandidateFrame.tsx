@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   BriefcaseBusiness,
   ClipboardList,
+  BookOpenCheck,
   FileText,
   LayoutDashboard,
   Loader2,
@@ -28,6 +29,7 @@ const NAV = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { href: "/jobs", label: "Available Jobs", icon: BriefcaseBusiness },
   { href: "/dashboard/applications", label: "My Applications", icon: ClipboardList },
+  { href: "/dashboard/exams", label: "My Exams", icon: BookOpenCheck },
   { href: "/dashboard/cvs", label: "My CVs", icon: FileText },
   { href: "/talent-pool", label: "Talent Pool", icon: Sparkles },
   { href: "/profile", label: "My Profile", icon: UserRound },

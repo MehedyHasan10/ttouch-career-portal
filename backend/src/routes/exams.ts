@@ -654,13 +654,19 @@ router.get(
   }),
 );
 
+/**
+ * An attempt by its emailed link token, or by its id (used by the candidate's
+ * "My Exams" page). Callers check that it belongs to the signed-in candidate.
+ */
 async function attemptByToken(token: string) {
   return db.examAttempt.findUnique({
-    where: {
-      tokenHash: crypto.createHash("sha256").update(token).digest("hex"),
-    },
+    where: /^[a-f0-9]{64}$/.test(token)
+      ? { tokenHash: crypto.createHash("sha256").update(token).digest("hex") }
+      : { id: token },
 
     include: {
+      // Whether the invitation email was delivered (see candidateAttempt).
+      invitation: { select: { status: true } },
       exam: {
         include: {
           questions: {
@@ -687,8 +693,22 @@ const MAX_EVENTS_PER_ATTEMPT = 1_000;
 /** The signed-in candidate's attempt for this link, or a 404. */
 async function candidateAttempt(req: Request & { user?: { id: string } }) {
   const attempt = await attemptByToken(String(req.params.token));
-  if (!attempt || attempt.userId !== req.user!.id)
-    throw new HttpError(404, "Exam link invalid or expired");
+  if (!attempt) throw new HttpError(404, "Exam link invalid or expired");
+  if (attempt.userId !== req.user!.id)
+    throw new HttpError(
+      403,
+      "This exam belongs to another account. Sign out and sign in with the email address the invitation was sent to.",
+      "EXAM_WRONG_ACCOUNT",
+    );
+  // Only candidates whose invitation email was sent can start: opening by id
+  // (My Exams) waits for delivery; the emailed link itself proves it arrived.
+  const byLink = /^[a-f0-9]{64}$/.test(String(req.params.token));
+  if (!byLink && attempt.status === "INVITED" && attempt.invitation?.status !== "SENT")
+    throw new HttpError(
+      403,
+      "Your exam invitation email hasn't been sent yet. You can start the exam once it arrives.",
+      "EXAM_INVITATION_NOT_SENT",
+    );
   // An unopened link expires; a started exam runs until its own deadline.
   if (attempt.status === "INVITED" && attempt.expiresAt < new Date())
     throw new HttpError(404, "Exam link invalid or expired");
@@ -769,6 +789,77 @@ async function recordViolation(
 }
 
 // Exam overview before starting: rules, device check and status. No questions.
+// The signed-in candidate's exams: invitations, progress and published results.
+router.get(
+  "/api/exams/mine",
+
+  auth,
+
+  wrap(async (req, res) => {
+    const attempts = await db.examAttempt.findMany({
+      where: { userId: req.user!.id, exam: { published: true } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        status: true,
+        expiresAt: true,
+        startedAt: true,
+        submittedAt: true,
+        createdAt: true,
+        score: true,
+        invitation: { select: { status: true } },
+        exam: { select: { title: true, durationMinutes: true, examDate: true, passMark: true, questions: { select: { marks: true } } } },
+        application: { select: { job: { select: { title: true } } } },
+        talentPoolMember: { select: { department: { select: { name: true } } } },
+      },
+    });
+    const now = Date.now();
+
+    res.json(
+      attempts.map((a) => {
+        const totalMarks = a.exam.questions.reduce((n, q) => n + q.marks, 0);
+        const deadline = a.status === "STARTED" ? deadlineOf(a, a.exam.durationMinutes) : null;
+        return {
+          id: a.id,
+          title: a.exam.title,
+          durationMinutes: a.exam.durationMinutes,
+          examDate: a.exam.examDate,
+          totalMarks,
+          // NOT_STARTED | AWAITING_EMAIL | EXPIRED | IN_PROGRESS | SUBMITTED | RESULT
+          state:
+            a.status === "INVITED"
+              ? a.expiresAt.getTime() < now
+                ? "EXPIRED"
+                : a.invitation?.status === "SENT"
+                  ? "NOT_STARTED"
+                  : "AWAITING_EMAIL"
+              : a.status === "STARTED"
+                ? deadline !== null && now > deadline + SUBMIT_GRACE_MS
+                  ? "SUBMITTED"
+                  : "IN_PROGRESS"
+                : a.status === "REVIEWED"
+                  ? "RESULT"
+                  : "SUBMITTED",
+          expiresAt: a.expiresAt,
+          deadline: deadline ? new Date(deadline) : null,
+          invitedAt: a.createdAt,
+          submittedAt: a.submittedAt,
+          source: a.application
+            ? { type: "APPLICATION", label: a.application.job.title }
+            : a.talentPoolMember
+              ? { type: "TALENT_POOL", label: a.talentPoolMember.department?.name ?? null }
+              : null,
+          // Scores are shown only once the result is published.
+          result:
+            a.status === "REVIEWED" && a.score !== null
+              ? { score: a.score, totalMarks, passMark: a.exam.passMark, passed: a.score >= a.exam.passMark }
+              : null,
+        };
+      }),
+    );
+  }),
+);
+
 router.get(
   "/api/exam/:token",
 
@@ -1245,7 +1336,7 @@ router.post(
       type: "EXAM_RESULT",
       title: "Exam result available",
       body: `Your result for “${a.exam.title}”: ${score}/${totalMarks} — ${score >= a.exam.passMark ? "Passed" : "Not passed"}.`,
-      link: "/dashboard",
+      link: "/dashboard/exams",
     });
 
     const resultVars = {

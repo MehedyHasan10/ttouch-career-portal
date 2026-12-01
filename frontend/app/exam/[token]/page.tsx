@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   WifiOff,
 } from "lucide-react";
-import { ApiError, request } from "@/lib/api";
+import { ApiError, LOGIN_NOTICE_KEY, request } from "@/lib/api";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
 import Watermark from "@/components/exam/Watermark";
 import {
@@ -205,6 +205,16 @@ export default function ExamPage() {
       if (data.status === "SUBMITTED") end(data.submitReason ?? "MANUAL");
       else setPhase("intro");
     } catch (err) {
+      // Signed out: sign in first, then come straight back to this exam.
+      if (err instanceof ApiError && err.status === 401) {
+        try {
+          sessionStorage.setItem(LOGIN_NOTICE_KEY, "Please sign in to take your exam. You'll return to it right after signing in.");
+        } catch {
+          // The login page just won't show the reason.
+        }
+        window.location.replace(`/login?next=${encodeURIComponent(`/exam/${token}`)}`);
+        return;
+      }
       setError(err instanceof Error ? err.message : "Unable to open this exam");
       setPhase("error");
     }
