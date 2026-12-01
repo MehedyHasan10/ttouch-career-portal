@@ -108,3 +108,59 @@ html.theme-transition *::after {
     opacity: 1;
   }
 }
+
+/* Register page "success journey" (components/auth/SuccessJourney.tsx): one
+   7s loop — progress fills, each step is ticked, the last becomes a trophy
+   with confetti, then a congratulations note. Outside @layer so the
+   generated class names (sj-done-1...) are never purged. */
+.sj-card { animation: sj-float 6s ease-in-out infinite; }
+.sj-fill { width: 0; animation: sj-fill 7s ease-in-out infinite; }
+.sj-done, .sj-label, .sj-confetti, .sj-ring, .sj-toast { opacity: 0; animation-duration: 7s; animation-iteration-count: infinite; }
+.sj-done { animation-timing-function: ease-out; }
+.sj-done-1 { animation-name: sj-done-1; }
+.sj-done-2 { animation-name: sj-done-2; }
+.sj-done-3 { animation-name: sj-done-3; }
+.sj-done-4 { animation-name: sj-done-4; }
+.sj-label { animation-timing-function: ease-in-out; }
+.sj-label-1 { animation-name: sj-label-1; }
+.sj-label-2 { animation-name: sj-label-2; }
+.sj-label-3 { animation-name: sj-label-3; }
+.sj-label-4 { animation-name: sj-label-4; }
+.sj-confetti { animation-name: sj-confetti; animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+.sj-ring { animation-name: sj-ring; animation-timing-function: ease-out; }
+.sj-toast { animation-name: sj-toast; animation-timing-function: ease-in-out; }
+
+@keyframes sj-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes sj-fill {
+  0%, 10% { width: 0; opacity: 1; }
+  24%, 28% { width: 33.333%; }
+  42%, 46% { width: 66.666%; }
+  60%, 93% { width: 100%; opacity: 1; }
+  98% { width: 100%; opacity: 0; }
+  100% { width: 0; opacity: 0; }
+}
+@keyframes sj-done-1 { 0%, 5% { opacity: 0; transform: scale(0.4); } 8% { opacity: 1; transform: scale(1.15); } 10%, 93% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes sj-done-2 { 0%, 23% { opacity: 0; transform: scale(0.4); } 26% { opacity: 1; transform: scale(1.15); } 28%, 93% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes sj-done-3 { 0%, 41% { opacity: 0; transform: scale(0.4); } 44% { opacity: 1; transform: scale(1.15); } 46%, 93% { opacity: 1; transform: scale(1); } 98%, 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes sj-done-4 { 0%, 59% { opacity: 0; transform: scale(0.3) rotate(-20deg); } 63% { opacity: 1; transform: scale(1.25) rotate(8deg); } 66%, 93% { opacity: 1; transform: scale(1) rotate(0); } 98%, 100% { opacity: 0; transform: scale(0.4); } }
+@keyframes sj-label-1 { 0% { opacity: 0; transform: translateY(6px); } 3%, 22% { opacity: 1; transform: none; } 26%, 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes sj-label-2 { 0%, 22% { opacity: 0; transform: translateY(6px); } 26%, 40% { opacity: 1; transform: none; } 44%, 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes sj-label-3 { 0%, 40% { opacity: 0; transform: translateY(6px); } 44%, 58% { opacity: 1; transform: none; } 62%, 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes sj-label-4 { 0%, 58% { opacity: 0; transform: translateY(6px); } 62%, 93% { opacity: 1; transform: none; } 98%, 100% { opacity: 0; transform: translateY(-6px); } }
+@keyframes sj-ring { 0%, 61% { opacity: 0; transform: scale(1); } 63% { opacity: 0.9; transform: scale(1); } 76%, 100% { opacity: 0; transform: scale(2.1); } }
+@keyframes sj-confetti {
+  0%, 61% { opacity: 0; transform: translate(0, 0) scale(0.2); }
+  64% { opacity: 1; }
+  80% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--r)) scale(1); }
+}
+@keyframes sj-toast { 0%, 64% { opacity: 0; transform: translateY(8px); } 68%, 92% { opacity: 1; transform: none; } 97%, 100% { opacity: 0; transform: translateY(-4px); } }
+
+/* Reduced motion: the finished journey, still. */
+@media (prefers-reduced-motion: reduce) {
+  .success-journey * { animation: none !important; }
+  .success-journey .sj-fill { width: 100%; }
+  .success-journey .sj-done,
+  .success-journey .sj-toast,
+  .success-journey .sj-label-4 { opacity: 1; transform: none; }
+}

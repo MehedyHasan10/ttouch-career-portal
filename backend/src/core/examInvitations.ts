@@ -15,10 +15,21 @@ export const LINK_VALID_DAYS = 7;
 
 const hashToken = (token: string) => crypto.createHash("sha256").update(token).digest("hex");
 
-/** The link stays valid for 7 days from now, or from the exam date if later. */
-export function linkExpiry(exam: Pick<Exam, "examDate">) {
+/**
+ * The link is valid until the exam's entry closes; without a closing time, for
+ * 7 days from now or from the start time if that is later.
+ */
+export function linkExpiry(exam: Pick<Exam, "examDate" | "entryClosesAt">) {
+  if (exam.entryClosesAt) return exam.entryClosesAt;
   const start = Math.max(Date.now(), exam.examDate?.getTime() ?? 0);
   return new Date(start + LINK_VALID_DAYS * 86400000);
+}
+
+/** The schedule in words, for emails and notifications. */
+export function scheduleText(exam: Pick<Exam, "examDate" | "entryClosesAt">) {
+  const until = exam.entryClosesAt ? formatDateTime(exam.entryClosesAt) : null;
+  if (exam.examDate) return `${formatDateTime(exam.examDate)}${until ? ` (you can start until ${until})` : ""}`;
+  return until ? `Any time until ${until}` : "Any time before the link expires";
 }
 
 /** Why invitation emails can't be sent at the moment, or null. */
@@ -87,7 +98,7 @@ export async function inviteCandidates(examId: string, targets: InviteTargets, a
   const totalMarks = exam.questions.reduce((sum, q) => sum + q.marks, 0);
   const examVars = {
     exam_title: exam.title,
-    exam_date: exam.examDate ? formatDateTime(exam.examDate) : "Any time before the link expires",
+    exam_date: scheduleText(exam),
     exam_duration: `${exam.durationMinutes} minutes`,
     exam_instructions: exam.instructions?.trim() || "No special instructions.",
     exam_total_marks: String(totalMarks),

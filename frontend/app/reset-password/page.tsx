@@ -78,7 +78,10 @@ function ResetPasswordForm() {
   }
 
   return (
-    <div className="mx-auto grid max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[620px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
+    // Fills the shell's content area (its min-height minus vertical padding)
+    // so the card sits in the middle of the screen, like the login page.
+    <div className="flex min-h-[calc(100vh-188px)] items-center sm:min-h-[calc(100vh-204px)]">
+    <div className="mx-auto grid w-full max-w-5xl overflow-hidden rounded-2xl sm:rounded-3xl lg:min-h-[620px] border border-slate-200 bg-white shadow-xl shadow-slate-200/50 lg:grid-cols-2">
       {/* LEFT PANEL */}
       <section className="relative hidden flex-col justify-between overflow-hidden bg-slate-950 p-10 text-white lg:flex">
         <div className="pointer-events-none absolute -right-20 -top-20 h-80 w-80 rounded-full bg-primary-500/20 blur-3xl" />
@@ -369,6 +372,7 @@ function ResetPasswordForm() {
           Secure password recovery
         </div>
       </section>
+    </div>
     </div>
   );
 }

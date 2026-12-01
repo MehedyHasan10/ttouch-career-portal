@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import Header from "@/components/Header";
@@ -9,7 +10,7 @@ import { SessionProvider, useSession } from "@/lib/session";
 const CANDIDATE_ROUTES = ["/dashboard", "/profile", "/settings"];
 
 // Public pages that switch to the candidate workspace for signed-in candidates.
-const SHARED_ROUTES = ["/jobs", "/talent-pool"];
+const SHARED_ROUTES = ["/jobs", "/talent-pool", "/contact"];
 
 const matches = (pathname: string, base: string) =>
   pathname === base || pathname.startsWith(`${base}/`);
@@ -53,8 +54,14 @@ function Shell({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-        © TTouch Career Portal
+      <footer className="border-t border-slate-200 bg-white px-4 py-6 text-sm text-slate-500">
+        <div className="mx-auto grid max-w-6xl items-center gap-3 text-center sm:grid-cols-3">
+          <span className="hidden sm:block" />
+          <span>© TTouch Career Portal</span>
+          <Link href="/contact" className="font-semibold text-primary-700 hover:underline sm:justify-self-end">
+            Contact Us
+          </Link>
+        </div>
       </footer>
     </>
   );

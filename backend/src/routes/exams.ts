@@ -34,9 +34,9 @@ import {
 import { HttpError } from "../core/errors.js";
 import { audit } from "../core/audit.js";
 import { linkUserPhotos } from "../core/photos.js";
-import { inviteCandidates, resendFailed } from "../core/examInvitations.js";
+import { inviteCandidates, linkExpiry, resendFailed, scheduleText } from "../core/examInvitations.js";
 import { prepareDescriptiveAnswers, queueAttemptEvaluation, recomputeScore } from "../core/ai/queue.js";
-import { notifyApplication, notifyTalentPool } from "../core/email/notify.js";
+import { formatDateTime, notifyApplication, notifyTalentPool } from "../core/email/notify.js";
 import { notifyUsers } from "../core/notifications.js";
 import { describeDevice } from "../core/device.js";
 import {
@@ -86,7 +86,10 @@ const examInput = z.object({
 
   published: z.boolean().default(false),
 
+  // Start time and the last moment to start (both optional).
   examDate: z.coerce.date().nullable().optional(),
+
+  entryClosesAt: z.coerce.date().nullable().optional(),
 
   instructions: z.string().trim().max(5000).optional(),
 
@@ -125,6 +128,14 @@ router.post(
         (v) => v.passMark <= v.questions.reduce((sum, q) => sum + q.marks, 0),
         { message: "Pass mark can't be more than the total marks", path: ["passMark"] },
       )
+      .refine((v) => !v.examDate || !v.entryClosesAt || v.entryClosesAt > v.examDate, {
+        message: "Entry must close after the exam start time",
+        path: ["entryClosesAt"],
+      })
+      .refine((v) => !v.entryClosesAt || v.entryClosesAt.getTime() > Date.now(), {
+        message: "Entry close time must be in the future",
+        path: ["entryClosesAt"],
+      })
       .parse(req.body);
 
     const exam = await db.exam.create({
@@ -138,6 +149,8 @@ router.post(
         published: d.published,
 
         examDate: d.examDate ?? null,
+
+        entryClosesAt: d.entryClosesAt ?? null,
 
         instructions: d.instructions || null,
 
@@ -508,6 +521,60 @@ router.get(
   }),
 );
 
+// Changes when an exam opens and when entry closes. Links of candidates who
+// haven't started are re-timed and they're told the new schedule in-app.
+router.patch(
+  "/api/admin/exams/:id/schedule",
+
+  auth,
+
+  roles(...staff),
+
+  wrap(async (req, res) => {
+    const d = z
+      .object({
+        examDate: z.coerce.date().nullable(),
+        entryClosesAt: z.coerce.date().nullable(),
+      })
+      .refine((v) => !v.examDate || !v.entryClosesAt || v.entryClosesAt > v.examDate, {
+        message: "Entry must close after the exam start time",
+        path: ["entryClosesAt"],
+      })
+      .refine((v) => !v.entryClosesAt || v.entryClosesAt.getTime() > Date.now(), {
+        message: "Entry close time must be in the future",
+        path: ["entryClosesAt"],
+      })
+      .parse(req.body);
+
+    const before = await db.exam.findUnique({ where: { id: String(req.params.id) }, select: { id: true } });
+    if (!before) throw new HttpError(404, "Exam not found");
+
+    const exam = await db.exam.update({
+      where: { id: before.id },
+      data: { examDate: d.examDate, entryClosesAt: d.entryClosesAt },
+    });
+
+    const waiting = await db.examAttempt.findMany({ where: { examId: exam.id, status: "INVITED" }, select: { id: true, userId: true } });
+    if (waiting.length) {
+      await db.examAttempt.updateMany({ where: { id: { in: waiting.map((a) => a.id) } }, data: { expiresAt: linkExpiry(exam) } });
+      await notifyUsers([...new Set(waiting.map((a) => a.userId))], {
+        type: "EXAM_INVITATION",
+        title: "Exam schedule updated",
+        body: `“${exam.title}”: ${scheduleText(exam)}.`,
+        link: "/dashboard/exams",
+      });
+    }
+
+    await audit(req, "exam.schedule_updated", {
+      entity: "Exam",
+      entityId: exam.id,
+      details: { examDate: exam.examDate?.toISOString() ?? null, entryClosesAt: exam.entryClosesAt?.toISOString() ?? null, candidates: waiting.length },
+    });
+
+    res.json({ examDate: exam.examDate, entryClosesAt: exam.entryClosesAt, updatedCandidates: waiting.length });
+  }),
+);
+
 // One exam with its questions, for the admin preview. Registered after
 // /api/admin/exams/candidates so that path isn't read as an exam id.
 router.get(
@@ -711,7 +778,13 @@ async function candidateAttempt(req: Request & { user?: { id: string } }) {
     );
   // An unopened link expires; a started exam runs until its own deadline.
   if (attempt.status === "INVITED" && attempt.expiresAt < new Date())
-    throw new HttpError(404, "Exam link invalid or expired");
+    throw new HttpError(
+      404,
+      attempt.exam.entryClosesAt && attempt.exam.entryClosesAt <= new Date()
+        ? `Entry to this exam closed on ${formatDateTime(attempt.exam.entryClosesAt)}.`
+        : "Exam link invalid or expired",
+      "EXAM_LINK_EXPIRED",
+    );
   return attempt;
 }
 
@@ -808,7 +881,7 @@ router.get(
         createdAt: true,
         score: true,
         invitation: { select: { status: true } },
-        exam: { select: { title: true, durationMinutes: true, examDate: true, passMark: true, questions: { select: { marks: true } } } },
+        exam: { select: { title: true, durationMinutes: true, examDate: true, entryClosesAt: true, passMark: true, questions: { select: { marks: true } } } },
         application: { select: { job: { select: { title: true } } } },
         talentPoolMember: { select: { department: { select: { name: true } } } },
       },
@@ -824,15 +897,18 @@ router.get(
           title: a.exam.title,
           durationMinutes: a.exam.durationMinutes,
           examDate: a.exam.examDate,
+          entryClosesAt: a.exam.entryClosesAt,
           totalMarks,
-          // NOT_STARTED | AWAITING_EMAIL | EXPIRED | IN_PROGRESS | SUBMITTED | RESULT
+          // NOT_STARTED | SCHEDULED | AWAITING_EMAIL | EXPIRED | IN_PROGRESS | SUBMITTED | RESULT
           state:
             a.status === "INVITED"
               ? a.expiresAt.getTime() < now
                 ? "EXPIRED"
-                : a.invitation?.status === "SENT"
-                  ? "NOT_STARTED"
-                  : "AWAITING_EMAIL"
+                : a.invitation?.status !== "SENT"
+                  ? "AWAITING_EMAIL"
+                  : a.exam.examDate && a.exam.examDate.getTime() > now
+                    ? "SCHEDULED"
+                    : "NOT_STARTED"
               : a.status === "STARTED"
                 ? deadline !== null && now > deadline + SUBMIT_GRACE_MS
                   ? "SUBMITTED"
@@ -886,6 +962,10 @@ router.get(
       policy,
       device: { type: device.deviceType, allowed: deviceAllowed(policy, device.deviceType) },
       candidate: { name: candidate.name, email: candidate.email, reference: candidate.id.slice(-8).toUpperCase() },
+      // Schedule (the page counts down to opensAt using the server's clock).
+      opensAt: attempt.exam.examDate,
+      entryClosesAt: attempt.exam.entryClosesAt,
+      serverTime: new Date(),
     });
   }),
 );
@@ -905,6 +985,13 @@ router.post(
     if (status !== "STARTED" && status !== "INVITED")
       throw new HttpError(409, "This exam has already been submitted.", "EXAM_ENDED");
     if (!attempt.exam.published) throw new HttpError(403, "This exam is not available yet");
+    if (attempt.status === "INVITED") {
+      const now = new Date();
+      if (attempt.exam.examDate && now < attempt.exam.examDate)
+        throw new HttpError(403, `This exam opens on ${formatDateTime(attempt.exam.examDate)}. You can start it then.`, "EXAM_NOT_OPEN");
+      if (attempt.exam.entryClosesAt && now > attempt.exam.entryClosesAt)
+        throw new HttpError(403, `Entry to this exam closed on ${formatDateTime(attempt.exam.entryClosesAt)}.`, "EXAM_ENTRY_CLOSED");
+    }
 
     const policy = await policyFor(attempt.exam);
     const device = describeDevice(req);

@@ -7,6 +7,7 @@ import {
   BriefcaseBusiness,
   ClipboardList,
   BookOpenCheck,
+  Headset,
   FileText,
   LayoutDashboard,
   Loader2,
@@ -34,6 +35,7 @@ const NAV = [
   { href: "/talent-pool", label: "Talent Pool", icon: Sparkles },
   { href: "/profile", label: "My Profile", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/contact", label: "Contact Us", icon: Headset },
 ];
 
 const COLLAPSE_KEY = "ttouch:sidebar-collapsed";

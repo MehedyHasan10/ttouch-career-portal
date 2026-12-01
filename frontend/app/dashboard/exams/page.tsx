@@ -6,13 +6,14 @@ import { AlertCircle, BookOpenCheck, CalendarDays, CheckCircle2, Clock3, Hourgla
 import { request } from "@/lib/api";
 import PageHeader from "@/components/candidate/PageHeader";
 
-type ExamState = "NOT_STARTED" | "AWAITING_EMAIL" | "EXPIRED" | "IN_PROGRESS" | "SUBMITTED" | "RESULT";
+type ExamState = "NOT_STARTED" | "SCHEDULED" | "AWAITING_EMAIL" | "EXPIRED" | "IN_PROGRESS" | "SUBMITTED" | "RESULT";
 
 type MyExam = {
   id: string;
   title: string;
   durationMinutes: number;
   examDate: string | null;
+  entryClosesAt: string | null;
   totalMarks: number;
   state: ExamState;
   expiresAt: string;
@@ -25,6 +26,7 @@ type MyExam = {
 
 const STATES: Record<ExamState, { label: string; tone: string }> = {
   NOT_STARTED: { label: "Not started", tone: "bg-sky-50 text-sky-700 ring-sky-200" },
+  SCHEDULED: { label: "Scheduled", tone: "bg-primary-50 text-primary-700 ring-primary-200" },
   AWAITING_EMAIL: { label: "Invitation email on its way", tone: "bg-slate-100 text-slate-600 ring-slate-200" },
   IN_PROGRESS: { label: "In progress", tone: "bg-amber-50 text-amber-700 ring-amber-200" },
   SUBMITTED: { label: "Submitted · awaiting result", tone: "bg-violet-50 text-violet-700 ring-violet-200" },
@@ -34,12 +36,32 @@ const STATES: Record<ExamState, { label: string; tone: string }> = {
 
 const when = (value: string) =>
   new Date(value).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+/** "2d 3h", "3h 15m", "15m 20s". */
+function untilText(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const d = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  if (d) return `${d}d ${h}h`;
+  if (h) return `${h}h ${m}m`;
+  return `${m}m ${total % 60}s`;
+}
+
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 export default function MyExams() {
   const [exams, setExams] = useState<MyExam[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Re-render each second while an exam is waiting to open.
+  const [now, setNow] = useState(() => Date.now());
+
+  const waiting = exams.some((e) => e.state === "SCHEDULED");
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
 
   useEffect(() => {
     request<MyExam[]>("/exams/mine")
@@ -73,7 +95,11 @@ export default function MyExams() {
         </div>
       ) : (
         <ul className="space-y-4">
-          {exams.map((exam) => {
+          {exams.map((listed) => {
+            let exam = listed;
+            // A scheduled exam becomes startable when its time comes (the server checks too).
+            const msToOpen = exam.state === "SCHEDULED" && exam.examDate ? new Date(exam.examDate).getTime() - now : 0;
+            if (exam.state === "SCHEDULED" && msToOpen <= 0) exam = { ...exam, state: "NOT_STARTED" };
             const state = STATES[exam.state];
             const open = exam.state === "NOT_STARTED" || exam.state === "IN_PROGRESS";
             return (
@@ -105,7 +131,7 @@ export default function MyExams() {
                     <CalendarDays size={16} className="shrink-0 text-slate-400" />
                     <span>
                       <dt className="sr-only">Exam date</dt>
-                      <dd>{exam.examDate ? when(exam.examDate) : "Any time before the link expires"}</dd>
+                      <dd>{exam.examDate ? `Starts ${when(exam.examDate)}` : "Start any time"}</dd>
                     </span>
                   </div>
                   <div className="flex items-center gap-2 text-slate-600">
@@ -113,7 +139,10 @@ export default function MyExams() {
                     <span>
                       <dt className="sr-only">Deadline</dt>
                       <dd>
-                        {(exam.state === "NOT_STARTED" || exam.state === "AWAITING_EMAIL") && <>Open until {when(exam.expiresAt)}</>}
+                        {exam.state === "SCHEDULED" && exam.examDate && <>Opens {when(exam.examDate)}</>}
+                        {(exam.state === "NOT_STARTED" || exam.state === "AWAITING_EMAIL") && (
+                          <>{exam.entryClosesAt ? "Start by" : "Open until"} {when(exam.expiresAt)}</>
+                        )}
                         {exam.state === "IN_PROGRESS" && exam.deadline && <>Finish by {when(exam.deadline)}</>}
                         {(exam.state === "SUBMITTED" || exam.state === "RESULT") && exam.submittedAt && <>Submitted {when(exam.submittedAt)}</>}
                         {exam.state === "EXPIRED" && <>Expired {when(exam.expiresAt)}</>}
@@ -140,6 +169,11 @@ export default function MyExams() {
                     ) : exam.state === "AWAITING_EMAIL" ? (
                       <p className="text-sm text-slate-500">
                         Your invitation email hasn&apos;t been sent yet. You can start the exam once it arrives in your inbox.
+                      </p>
+                    ) : exam.state === "SCHEDULED" ? (
+                      <p className="text-sm text-slate-500">
+                        This exam opens in <strong className="font-mono tabular-nums text-slate-900">{untilText(msToOpen)}</strong>
+                        {exam.entryClosesAt && <> · start by {when(exam.entryClosesAt)}</>}. The Start button appears here when it opens.
                       </p>
                     ) : exam.state === "EXPIRED" ? (
                       <p className="text-sm text-slate-500">This invitation expired before the exam was started. Contact the recruitment team if you need a new link.</p>

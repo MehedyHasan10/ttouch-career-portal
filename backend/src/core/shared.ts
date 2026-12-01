@@ -113,6 +113,9 @@ if (process.env.NODE_ENV === "production") {
 
     limiter(20, false),
   );
+
+  // Public "Contact Us" form: a few messages per visitor, to stop spam.
+  app.post("/api/contact", limiter(5, false));
 }
 
 const uploadDir = path.resolve("uploads");

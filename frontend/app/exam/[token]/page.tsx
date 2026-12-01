@@ -20,6 +20,7 @@ import {
   Save,
   Send,
   ShieldCheck,
+  Timer,
   WifiOff,
 } from "lucide-react";
 import { ApiError, LOGIN_NOTICE_KEY, request } from "@/lib/api";
@@ -48,7 +49,26 @@ type Info = {
   policy: ExamPolicy;
   device: { type: string; allowed: boolean };
   candidate: { name: string; email: string; reference: string };
+  // Schedule: can't start before opensAt or after entryClosesAt.
+  opensAt: string | null;
+  entryClosesAt: string | null;
+  serverTime: string;
 };
+
+/** "2d 03:15:20", "03:15:20" or "15:20". */
+function formatCountdown(ms: number) {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const days = Math.floor(total / 86400);
+  const h = Math.floor((total % 86400) / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const clock = h || days ? `${pad(h)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+  return days ? `${days}d ${clock}` : clock;
+}
+
+const scheduleTime = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 type Question = { id: string; prompt: string; type: "MCQ" | "DESCRIPTIVE"; options: string[] | null; marks: number };
 type Answer = { selectedOption?: number | null; textAnswer?: string };
@@ -123,6 +143,10 @@ export default function ExamPage() {
   const [endReason, setEndReason] = useState<EndReason>("MANUAL");
   const [agreed, setAgreed] = useState(false);
   const [starting, setStarting] = useState(false);
+  // The server's clock (offset from this device's), so the countdown can't be
+  // cheated by changing the device time. Ticks every second on the intro.
+  const clockOffset = useRef(0);
+  const [now, setNow] = useState(() => Date.now());
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
@@ -201,6 +225,7 @@ export default function ExamPage() {
   const loadInfo = useCallback(async () => {
     try {
       const data = await request<Info>(`/exam/${encodeURIComponent(token)}`);
+      clockOffset.current = new Date(data.serverTime).getTime() - Date.now();
       setInfo(data);
       if (data.status === "SUBMITTED") end(data.submitReason ?? "MANUAL");
       else setPhase("intro");
@@ -223,6 +248,12 @@ export default function ExamPage() {
   useEffect(() => {
     void loadInfo();
   }, [loadInfo]);
+
+  useEffect(() => {
+    if (phase !== "intro") return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [phase]);
 
   const syncClock = (remainingMs: number) => {
     const next = performance.now() + remainingMs;
@@ -543,6 +574,10 @@ export default function ExamPage() {
 
   if (phase === "intro") {
     const resuming = info.status === "IN_PROGRESS";
+    const serverNow = now + clockOffset.current;
+    const msToOpen = !resuming && info.opensAt ? new Date(info.opensAt).getTime() - serverNow : 0;
+    const notOpenYet = msToOpen > 0;
+    const entryClosed = !resuming && Boolean(info.entryClosesAt) && serverNow > new Date(info.entryClosesAt!).getTime();
     const rules = [
       policy?.requireFullscreen &&
         (canFullscreen
@@ -573,6 +608,12 @@ export default function ExamPage() {
               <span>{info.questionCount} questions</span>
               <span>{info.totalMarks} marks</span>
             </p>
+            {!resuming && (info.opensAt || info.entryClosesAt) && (
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-300">
+                {info.opensAt && <span>Opens {scheduleTime(info.opensAt)}</span>}
+                {info.entryClosesAt && <span>Start by {scheduleTime(info.entryClosesAt)}</span>}
+              </p>
+            )}
             {resuming && info.remainingMs !== null && (
               <p className="mt-4 rounded-xl bg-white/10 px-4 py-3 text-sm">
                 You already started this exam. <strong>{formatClock(info.remainingMs)}</strong> remaining — the timer kept running.
@@ -608,19 +649,33 @@ export default function ExamPage() {
             </p>
           ) : (
             <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+              {notOpenYet && (
+                <div role="status" className="flex items-center gap-3 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
+                  <Timer size={20} className="shrink-0 text-sky-600" />
+                  <span>
+                    This exam opens on <strong>{scheduleTime(info.opensAt!)}</strong>. Starts in{" "}
+                    <strong className="font-mono tabular-nums" aria-live="off">{formatCountdown(msToOpen)}</strong> — keep this page open; the button unlocks automatically.
+                  </span>
+                </div>
+              )}
+              {entryClosed && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+                  Entry to this exam closed on {scheduleTime(info.entryClosesAt!)}. Contact the recruitment team if you need help.
+                </p>
+              )}
               <label className="flex items-start gap-3 text-sm text-slate-700">
                 <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1 h-4 w-4 accent-primary-600" />
                 I have read the rules and will complete the exam myself without leaving this screen.
               </label>
               <button
                 type="button"
-                disabled={!agreed || starting}
+                disabled={!agreed || starting || notOpenYet || entryClosed}
                 onClick={() => void start()}
                 className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary-700 px-5 py-3.5 text-sm font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {starting ? <Loader2 size={17} className="animate-spin" /> : policy?.requireFullscreen && canFullscreen ? <Maximize size={17} /> : <Send size={17} />}
-                {resuming ? "Resume exam" : "Start exam"}
-                {policy?.requireFullscreen && canFullscreen ? " in full screen" : ""}
+                {notOpenYet ? `Opens in ${formatCountdown(msToOpen)}` : resuming ? "Resume exam" : "Start exam"}
+                {!notOpenYet && policy?.requireFullscreen && canFullscreen ? " in full screen" : ""}
               </button>
               {!resuming && <p className="text-center text-xs text-slate-500">The timer starts when you press Start.</p>}
             </section>

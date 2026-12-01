@@ -19,6 +19,7 @@ import notificationsRoutes from "./routes/notifications.js";
 import examSecurityRoutes from "./routes/examSecurity.js";
 import heatmapRoutes from "./routes/heatmap.js";
 import aiEvaluationRoutes from "./routes/aiEvaluation.js";
+import contactRoutes from "./routes/contact.js";
 import { startExamSweeper } from "./core/examRuntime.js";
 import { relocateApplications } from "./core/applicationGeo.js";
 import { startEmailWorker } from "./core/email/queue.js";
@@ -41,6 +42,7 @@ app.use(notificationsRoutes);
 app.use(examSecurityRoutes);
 app.use(heatmapRoutes);
 app.use(aiEvaluationRoutes);
+app.use(contactRoutes);
 
 registerErrorHandler();
 

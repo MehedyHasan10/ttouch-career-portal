@@ -12,6 +12,7 @@ import InviteCandidatesModal, { type InviteExam } from "@/components/admin/Invit
 import InvitationHistoryModal from "@/components/admin/InvitationHistoryModal";
 import ExamPreviewModal from "@/components/admin/ExamPreviewModal";
 import ExamSecurityModal from "@/components/admin/ExamSecurityModal";
+import ExamScheduleModal, { scheduleProblem } from "@/components/admin/ExamScheduleModal";
 import {
   BookOpen,
   CalendarClock,
@@ -46,6 +47,7 @@ type Exam = {
   passMark: number;
   published: boolean;
   examDate: string | null;
+  entryClosesAt: string | null;
   totalMarks: number;
   _count: { questions: number };
   invitations: { PENDING: number; SENT: number; FAILED: number };
@@ -57,6 +59,7 @@ type ExamPayload = {
   passMark: number;
   published: boolean;
   examDate: string | null;
+  entryClosesAt: string | null;
   instructions: string;
   questions: (Omit<Question, "id" | "referenceAnswer"> & { referenceAnswer?: string })[];
 };
@@ -85,6 +88,9 @@ const primary =
   "inline-flex items-center justify-center gap-2 rounded-xl bg-primary-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary =
   "inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-40";
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
 const iconButton =
   "inline-flex h-10 w-10 items-center justify-center rounded-xl transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600";
 
@@ -102,6 +108,7 @@ export default function Page() {
   const [passMark, setPassMark] = useState(50);
   const [published, setPublished] = useState(true);
   const [examDate, setExamDate] = useState("");
+  const [entryClosesAt, setEntryClosesAt] = useState("");
   const [instructions, setInstructions] = useState("");
   const [questions, setQuestions] = useState<Question[]>(() => [newQuestion()]);
   const [search, setSearch] = useState("");
@@ -113,6 +120,7 @@ export default function Page() {
   const [history, setHistory] = useState<{ id: string; title: string } | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [securityExam, setSecurityExam] = useState<{ id: string; title: string } | null>(null);
+  const [scheduleExam, setScheduleExam] = useState<Exam | null>(null);
 
   const debouncedSearch = useDebouncedValue(search, 300);
   const [sortKey, order] = sort.split(":");
@@ -151,6 +159,7 @@ export default function Page() {
     setPassMark(50);
     setPublished(true);
     setExamDate("");
+    setEntryClosesAt("");
     setInstructions("");
     setQuestions([newQuestion()]);
   };
@@ -164,8 +173,8 @@ export default function Page() {
       return toast.error(
         "Pass mark must be between 0 and total question marks",
       );
-    if (examDate && Number.isNaN(new Date(examDate).getTime()))
-      return toast.error("Enter a valid exam date");
+    const scheduleError = scheduleProblem(examDate, entryClosesAt);
+    if (scheduleError) return toast.error(scheduleError);
     if (instructions.length > 5000)
       return toast.error("Instructions must be at most 5000 characters");
     if (!questions.length) return toast.error("Add at least one question");
@@ -186,6 +195,7 @@ export default function Page() {
       passMark,
       published,
       examDate: examDate ? new Date(examDate).toISOString() : null,
+      entryClosesAt: entryClosesAt ? new Date(entryClosesAt).toISOString() : null,
       instructions: instructions.trim(),
       questions: questions.map(({ id, referenceAnswer, ...question }) => ({
         ...question,
@@ -301,16 +311,28 @@ export default function Page() {
                   onChange={(e) => setPassMark(Number(e.target.value))}
                 />
               </label>
-              <label className="md:col-span-2 xl:col-span-1">
-                <span className={caption}>Exam date (optional)</span>
+              <label>
+                <span className={caption}>Exam starts at (optional)</span>
                 <input
                   type="datetime-local"
                   className={field}
                   value={examDate}
                   onChange={(e) => setExamDate(e.target.value)}
                 />
+                <span className="mt-1 block text-xs text-slate-500">Candidates can&apos;t start before this time.</span>
               </label>
-              <label className="md:col-span-2 xl:col-span-3">
+              <label>
+                <span className={caption}>Last time to start (optional)</span>
+                <input
+                  type="datetime-local"
+                  className={field}
+                  value={entryClosesAt}
+                  min={examDate || undefined}
+                  onChange={(e) => setEntryClosesAt(e.target.value)}
+                />
+                <span className="mt-1 block text-xs text-slate-500">Entry closes after this. Empty: links stay open 7 days.</span>
+              </label>
+              <label className="md:col-span-2">
                 <span className={caption}>Instructions for candidates (optional)</span>
                 <textarea
                   rows={2}
@@ -585,8 +607,11 @@ export default function Page() {
                       </span>
                       <span className="mt-1 flex items-center gap-1 whitespace-nowrap">
                         <CalendarClock size={14} />
-                        {exam.examDate ? new Date(exam.examDate).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "No fixed date"}
+                        {exam.examDate ? `Starts ${shortDate(exam.examDate)}` : "Starts any time"}
                       </span>
+                      {exam.entryClosesAt && (
+                        <span className="mt-1 block whitespace-nowrap pl-[18px] text-slate-500">Entry until {shortDate(exam.entryClosesAt)}</span>
+                      )}
                     </td>
                     <td className="px-5 py-4 text-center">
                       <span
@@ -625,6 +650,15 @@ export default function Page() {
                           className={`${iconButton} bg-emerald-50 text-emerald-700 hover:bg-emerald-100`}
                         >
                           <ShieldCheck size={17} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setScheduleExam(exam)}
+                          title="Exam schedule"
+                          aria-label={`Schedule of ${exam.title}`}
+                          className={`${iconButton} bg-sky-50 text-sky-700 hover:bg-sky-100`}
+                        >
+                          <CalendarClock size={17} />
                         </button>
                         <button
                           type="button"
@@ -688,6 +722,9 @@ export default function Page() {
       )}
 
       {securityExam && <ExamSecurityModal exam={securityExam} onClose={() => setSecurityExam(null)} />}
+      {scheduleExam && (
+        <ExamScheduleModal exam={scheduleExam} onClose={() => setScheduleExam(null)} onSaved={() => void exams.refresh()} />
+      )}
 
       {previewId && (
         <ExamPreviewModal examId={previewId} onClose={() => setPreviewId(null)} />

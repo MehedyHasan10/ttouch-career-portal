@@ -203,8 +203,11 @@ model Exam {
   durationMinutes Int
   passMark        Int              @default(0)
   published       Boolean          @default(false)
-  // Shown in the invitation email; the access link stays valid for 7 days after it.
+  // When the exam opens: candidates can't start before it. The access link
+  // stays valid until entryClosesAt, or 7 days after this when that is empty.
   examDate        DateTime?
+  // Last moment a candidate can start (an exam already started runs to its end).
+  entryClosesAt   DateTime?
   instructions    String?          @db.Text
   // Exam-specific security settings; null uses the global Exam Security settings.
   security        Json?
