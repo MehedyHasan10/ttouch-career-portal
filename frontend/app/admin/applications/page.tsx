@@ -489,8 +489,8 @@ export default function Page() {
             </div>
           </div>
 
-          <div className="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-5 md:grid-cols-2 md:p-7 xl:grid-cols-12">
-            <label className="block xl:col-span-6">
+          <div className="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-5 md:grid-cols-2 md:p-7 xl:grid-cols-[minmax(0,1.5fr)_repeat(5,minmax(0,1fr))]">
+            <label className="block md:col-span-2 xl:col-span-1">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Search candidates
               </span>
@@ -510,7 +510,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-3">
+            <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Department
               </span>
@@ -537,7 +537,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-3">
+            <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Status
               </span>
@@ -564,7 +564,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-4">
+            <label className="block">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Shift
               </span>
@@ -595,7 +595,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-4">
+            <label className="block">
               <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <CalendarDays size={13} /> From date
               </span>
@@ -609,7 +609,7 @@ export default function Page() {
               />
             </label>
 
-            <label className="block xl:col-span-4">
+            <label className="block">
               <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <CalendarDays size={13} /> To date
               </span>

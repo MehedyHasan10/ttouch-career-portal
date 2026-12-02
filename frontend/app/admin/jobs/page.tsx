@@ -30,7 +30,6 @@ import { Status, jobStatuses, type Item } from "@/components/admin/ui";
 import {
   ArrowUpDown,
   BriefcaseBusiness,
-  CalendarDays,
   CircleCheck,
   Clock3,
   FilePlus2,
@@ -620,22 +619,16 @@ export default function Page() {
 
               <label className={fieldLabel}>
                 Application deadline
-                <span className="relative block">
-                  <CalendarDays
-                    size={16}
-                    className="pointer-events-none absolute right-3 top-5 text-slate-400"
-                  />
-
-                  <input
-                    required
-                    type="datetime-local"
-                    className={`${field} pr-10`}
-                    value={form.deadline}
-                    onChange={(e) =>
-                      setForm({ ...form, deadline: e.target.value })
-                    }
-                  />
-                </span>
+                {/* The browser's own calendar button opens the picker. */}
+                <input
+                  required
+                  type="datetime-local"
+                  className={field}
+                  value={form.deadline}
+                  onChange={(e) =>
+                    setForm({ ...form, deadline: e.target.value })
+                  }
+                />
               </label>
 
               <label className={fieldLabel}>
