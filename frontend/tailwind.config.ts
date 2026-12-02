@@ -5,7 +5,7 @@ import { roleColors, themeVariables } from "./theme/tokens";
 // Colours are CSS variables per role so the whole UI follows the active
 // theme (see theme/tokens.ts and lib/theme.tsx).
 export default {
-  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}", "./lib/**/*.{ts,tsx}"],
   theme: {
     extend: {
       backgroundColor: roleColors("bg"),

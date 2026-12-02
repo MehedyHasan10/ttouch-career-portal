@@ -19,8 +19,8 @@ type Filter = (typeof FILTERS)[number]["key"];
 function matchesFilter(status: string, filter: Filter) {
   if (filter === "ALL") return true;
   if (filter === "SHORTLISTED") return status === "SHORTLISTED";
-  if (filter === "CLOSED") return status === "REJECTED" || status === "HIRED";
-  return status !== "REJECTED" && status !== "HIRED";
+  const closed = status === "REJECTED" || status === "HIRED" || status === "EXAM_FAILED";
+  return filter === "CLOSED" ? closed : !closed;
 }
 
 export default function MyApplications() {

@@ -61,6 +61,8 @@ const APPLICATION_STATUSES = [
   "SHORTLISTED",
   "EXAM_INVITED",
   "EXAM_COMPLETED",
+  "EXAM_PASSED",
+  "EXAM_FAILED",
   "INTERVIEW",
   "REJECTED",
   "HIRED",
@@ -71,6 +73,8 @@ const SHORTLISTED_STATUSES: ApplicationStatus[] = [
   "SHORTLISTED",
   "EXAM_INVITED",
   "EXAM_COMPLETED",
+  "EXAM_PASSED",
+  "EXAM_FAILED",
   "INTERVIEW",
   "HIRED",
 ];
@@ -1237,14 +1241,24 @@ router.get(
         : {}),
     };
 
+    // view=summary: one row per attempt without the answers (the grading
+    // table); written answers still waiting for final marks are counted.
+    const summary = queryText(req, "view") === "summary";
+    const orderBy: Prisma.ExamAttemptOrderByWithRelationInput[] = [{ [sort.key]: { sort: sort.order, nulls: "last" } }, { id: "asc" }];
     const [items, total, grouped] = await Promise.all([
-      db.examAttempt.findMany({
-        where,
-        include,
-        orderBy: [{ [sort.key]: { sort: sort.order, nulls: "last" } }, { id: "asc" }],
-        skip: params.skip,
-        take: params.take,
-      }),
+      summary
+        ? db.examAttempt.findMany({
+            where,
+            include: {
+              user: { select: { name: true, email: true } },
+              exam: { select: { id: true, title: true, passMark: true, questions: { select: { type: true, marks: true } } } },
+              _count: { select: { answers: { where: { awardedMarks: null, question: { type: "DESCRIPTIVE" } } } } },
+            },
+            orderBy,
+            skip: params.skip,
+            take: params.take,
+          })
+        : db.examAttempt.findMany({ where, include, orderBy, skip: params.skip, take: params.take }),
       db.examAttempt.count({ where }),
       db.examAttempt.groupBy({
         by: ["status"],
@@ -1253,14 +1267,67 @@ router.get(
       }),
     ]);
 
+    // Summary rows also get their written answers' AI progress, in one query.
+    let rows: unknown[] = items;
+    if (summary && items.length) {
+      const groups = await db.answer.groupBy({
+        by: ["attemptId", "aiStatus"],
+        where: { attemptId: { in: items.map((i) => i.id) }, question: { type: "DESCRIPTIVE" } },
+        _count: { _all: true },
+      });
+      rows = items.map((item) => {
+        const mine = groups.filter((g) => g.attemptId === item.id);
+        const count = (...statuses: (string | null)[]) =>
+          mine.filter((g) => statuses.includes(g.aiStatus)).reduce((n, g) => n + g._count._all, 0);
+        return {
+          ...item,
+          ai: {
+            written: mine.reduce((n, g) => n + g._count._all, 0),
+            evaluated: count("COMPLETED"),
+            inProgress: count("PENDING", "PROCESSING"),
+            failed: count("FAILED"),
+            noAnswer: count("SKIPPED"),
+            notEvaluated: count(null),
+          },
+        };
+      });
+    }
+
     res.json(
-      paged(items, total, params, {
+      paged(rows, total, params, {
         counts: {
           SUBMITTED: grouped.find((g) => g.status === "SUBMITTED")?._count._all ?? 0,
           REVIEWED: grouped.find((g) => g.status === "REVIEWED")?._count._all ?? 0,
         },
       }),
     );
+  }),
+);
+
+// One submitted attempt with every answer, for the answer sheet view.
+router.get(
+  "/api/admin/attempts/:id",
+
+  auth,
+
+  roles("ADMIN", "HR", "REVIEWER"),
+
+  wrap(async (req, res) => {
+    const attempt = await db.examAttempt.findUnique({
+      where: { id: String(req.params.id) },
+      include: {
+        user: { select: { name: true, email: true } },
+        exam: { include: { questions: { select: { id: true, type: true, marks: true } } } },
+        application: { select: { job: { select: { title: true } } } },
+        talentPoolMember: { select: { department: { select: { name: true } } } },
+        answers: {
+          include: { question: true, reviewedBy: { select: { id: true, name: true } } },
+          orderBy: { question: { order: "asc" } },
+        },
+      },
+    });
+    if (!attempt || !["SUBMITTED", "REVIEWED"].includes(attempt.status)) throw new HttpError(404, "Submitted attempt not found");
+    res.json(attempt);
   }),
 );
 
@@ -1416,6 +1483,19 @@ router.post(
         reviewerNotes: String(req.body?.notes || "").slice(0, 5000),
       },
     });
+
+    // The result moves the application / talent pool entry to "Exam passed" or
+    // "Exam failed" (from the exam stages and earlier only; interview, hired
+    // and rejected are kept). Re-publishing after a correction switches it.
+    const passed = score >= a.exam.passMark;
+    const stage = {
+      from: ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", passed ? "EXAM_FAILED" : "EXAM_PASSED"] as ApplicationStatus[],
+      to: passed ? ("EXAM_PASSED" as const) : ("EXAM_FAILED" as const),
+    };
+    if (a.applicationId)
+      await db.application.updateMany({ where: { id: a.applicationId, status: { in: stage.from } }, data: { status: stage.to } });
+    if (a.talentPoolMemberId)
+      await db.talentPoolMember.updateMany({ where: { id: a.talentPoolMemberId, status: { in: stage.from } }, data: { status: stage.to } });
 
     const totalMarks = a.exam.questions.reduce((n, q) => n + q.marks, 0);
 

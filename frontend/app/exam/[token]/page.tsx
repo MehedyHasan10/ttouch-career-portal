@@ -150,7 +150,8 @@ export default function ExamPage() {
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [current, setCurrent] = useState(0);
+  // The exam has two pages: multiple choice, then written questions.
+  const [part, setPart] = useState<"MCQ" | "WRITTEN">("MCQ");
   const [remaining, setRemaining] = useState(0);
   const [violations, setViolations] = useState(0);
   const [warning, setWarning] = useState<{ count: number } | null>(null);
@@ -495,9 +496,27 @@ export default function ExamPage() {
 
   // --- Render -----------------------------------------------------------------------
 
-  const question = questions[current];
   const answeredCount = questions.filter((q) => isAnswered(q, answers[q.id])).length;
-  const promptHtml = useMemo(() => (question ? sanitizeHtml(question.prompt) : ""), [question]);
+  const mcqQuestions = useMemo(() => questions.filter((q) => q.type === "MCQ"), [questions]);
+  const writtenQuestions = useMemo(() => questions.filter((q) => q.type !== "MCQ"), [questions]);
+  const promptHtml = useMemo(() => Object.fromEntries(questions.map((q) => [q.id, sanitizeHtml(q.prompt)])), [questions]);
+  const parts = [
+    ...(mcqQuestions.length ? [{ key: "MCQ" as const, label: "Multiple choice", questions: mcqQuestions }] : []),
+    ...(writtenQuestions.length ? [{ key: "WRITTEN" as const, label: "Written", questions: writtenQuestions }] : []),
+  ];
+  const activePart = parts.find((p) => p.key === part) ?? parts[0];
+  const partIndex = activePart ? parts.indexOf(activePart) : 0;
+  const partLetter = (index: number) => String.fromCharCode(65 + index);
+  // Numbers run on across the pages: multiple choice first, then written.
+  const numberOf = (id: string) => [...mcqQuestions, ...writtenQuestions].findIndex((q) => q.id === id) + 1;
+  /** Shows a page, at the top or at one of its questions. */
+  const goTo = (key: "MCQ" | "WRITTEN", questionId?: string) => {
+    setPart(key);
+    window.setTimeout(() => {
+      if (questionId) document.getElementById(`q-${questionId}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+    }, 30);
+  };
   const needsFullscreen = Boolean(policy?.requireFullscreen && canFullscreen && !guards.fullscreen);
   const contentHidden =
     running &&
@@ -732,105 +751,154 @@ export default function ExamPage() {
       )}
 
       <main className="mx-auto grid max-w-6xl items-start gap-5 px-4 py-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-        {question && (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-full bg-primary-50 px-3 py-1.5 text-xs font-bold text-primary-700">
-                Question {current + 1} of {total}
-              </span>
-              <span className="text-sm font-semibold text-slate-500">{question.marks} marks</span>
+        <div className="min-w-0 space-y-4">
+          {parts.length > 1 && (
+            <div role="tablist" aria-label="Exam parts" className="grid grid-cols-2 gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
+              {parts.map((p, i) => {
+                const done = p.questions.filter((q) => isAnswered(q, answers[q.id])).length;
+                const active = p.key === activePart?.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => goTo(p.key)}
+                    className={`rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-primary-700 text-white" : "text-slate-600 hover:bg-slate-50"}`}
+                  >
+                    <span className="block text-[11px] font-bold uppercase tracking-wide opacity-80">Part {partLetter(i)}</span>
+                    <span className="block text-sm font-bold">
+                      {p.label} · {done}/{p.questions.length} answered
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          )}
 
-            <div className="rich-content mb-6 text-base leading-7 text-slate-900 sm:text-lg" dangerouslySetInnerHTML={{ __html: promptHtml }} />
+          {activePart && (
+            <section aria-label={`${activePart.label} questions`} className="space-y-4">
+              <h2 className="px-1 text-sm font-bold uppercase tracking-wide text-slate-500">
+                {parts.length > 1 ? `Part ${partLetter(partIndex)} · ` : ""}
+                {activePart.label} questions
+                <span className="ml-2 font-semibold normal-case tracking-normal text-slate-400">
+                  ({activePart.questions.length} question{activePart.questions.length === 1 ? "" : "s"} · {activePart.questions.reduce((n, q) => n + q.marks, 0)} marks)
+                </span>
+              </h2>
 
-            {question.type === "MCQ" ? (
-              <div className="space-y-3">
-                {(question.options ?? []).map((option, index) => {
-                  const selected = answers[question.id]?.selectedOption === index;
-                  return (
-                    <label
-                      key={index}
-                      className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition ${selected ? "border-primary-500 bg-primary-50" : "border-slate-200 hover:border-primary-300"}`}
-                    >
-                      <input
-                        type="radio"
-                        name={question.id}
-                        checked={selected}
-                        disabled={submitting}
-                        onChange={() => setAnswer(question.id, { selectedOption: index })}
-                        className="h-5 w-5 shrink-0 accent-primary-700"
-                      />
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
-                        {String.fromCharCode(65 + index)}
+              {activePart.questions.map((q) => {
+                const answered = isAnswered(q, answers[q.id]);
+                return (
+                  <article
+                    key={q.id}
+                    id={`q-${q.id}`}
+                    aria-label={`Question ${numberOf(q.id)}`}
+                    className="scroll-mt-28 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+                  >
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <span className={`rounded-full px-3 py-1.5 text-xs font-bold ${answered ? "bg-emerald-50 text-emerald-700" : "bg-primary-50 text-primary-700"}`}>
+                        Question {numberOf(q.id)}
+                        {answered && " · answered"}
                       </span>
-                      <span className="text-sm leading-6 text-slate-800">{option}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            ) : (
-              <textarea
-                rows={10}
-                value={answers[question.id]?.textAnswer ?? ""}
-                onChange={(e) => setAnswer(question.id, { textAnswer: e.target.value })}
-                disabled={submitting}
-                maxLength={20000}
-                autoComplete="off"
-                placeholder="Type your answer here…"
-                className="w-full resize-y select-text rounded-xl border border-slate-200 p-4 text-base leading-7 text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
-              />
-            )}
+                      <span className="text-sm font-semibold text-slate-500">{q.marks} marks</span>
+                    </div>
 
-            <div className="mt-6 flex items-center justify-between gap-3 border-t border-slate-100 pt-5">
-              <button
-                type="button"
-                onClick={() => setCurrent((v) => Math.max(0, v - 1))}
-                disabled={current === 0}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-              >
-                <ChevronLeft size={17} /> Previous
-              </button>
-              {current < total - 1 ? (
-                <button
-                  type="button"
-                  onClick={() => setCurrent((v) => Math.min(total - 1, v + 1))}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-800"
-                >
-                  Next <ChevronRight size={17} />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmSubmit(true)}
-                  disabled={submitting}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50"
-                >
-                  <Send size={16} /> Finish exam
-                </button>
-              )}
-            </div>
-          </section>
-        )}
+                    <div className="rich-content mb-5 text-base leading-7 text-slate-900" dangerouslySetInnerHTML={{ __html: promptHtml[q.id] ?? "" }} />
+
+                    {q.type === "MCQ" ? (
+                      <div className="space-y-2.5">
+                        {(q.options ?? []).map((option, index) => {
+                          const selected = answers[q.id]?.selectedOption === index;
+                          return (
+                            <label
+                              key={index}
+                              className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3.5 transition ${selected ? "border-primary-500 bg-primary-50" : "border-slate-200 hover:border-primary-300"}`}
+                            >
+                              <input
+                                type="radio"
+                                name={q.id}
+                                checked={selected}
+                                disabled={submitting}
+                                onChange={() => setAnswer(q.id, { selectedOption: index })}
+                                className="h-5 w-5 shrink-0 accent-primary-700"
+                              />
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-600">
+                                {String.fromCharCode(65 + index)}
+                              </span>
+                              <span className="text-sm leading-6 text-slate-800">{option}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <textarea
+                        rows={8}
+                        value={answers[q.id]?.textAnswer ?? ""}
+                        onChange={(e) => setAnswer(q.id, { textAnswer: e.target.value })}
+                        disabled={submitting}
+                        maxLength={20000}
+                        autoComplete="off"
+                        aria-label={`Answer to question ${numberOf(q.id)}`}
+                        placeholder="Type your answer here…"
+                        className="w-full resize-y select-text rounded-xl border border-slate-200 p-4 text-base leading-7 text-slate-800 outline-none focus:border-primary-400 focus:ring-4 focus:ring-primary-50"
+                      />
+                    )}
+                  </article>
+                );
+              })}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+                {partIndex > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => goTo(parts[partIndex - 1].key)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <ChevronLeft size={17} /> Back to {parts[partIndex - 1].label.toLowerCase()}
+                  </button>
+                ) : (
+                  <span className="text-xs text-slate-500">Answers save automatically.</span>
+                )}
+                {partIndex < parts.length - 1 ? (
+                  <button type="button" onClick={() => goTo(parts[partIndex + 1].key)} className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50">
+                    Next: {parts[partIndex + 1].label.toLowerCase()} questions <ChevronRight size={17} />
+                  </button>
+                ) : (
+                  <button type="button" onClick={() => setConfirmSubmit(true)} disabled={submitting} className="inline-flex items-center gap-1.5 rounded-xl bg-primary-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-primary-800 disabled:opacity-50">
+                    <Send size={16} /> Finish exam
+                  </button>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
 
         <aside className="space-y-4 lg:sticky lg:top-24">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
             <p className="text-sm font-bold text-slate-900">Questions</p>
-            <div className="mt-3 grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-5">
-              {questions.map((q, index) => (
-                <button
-                  key={q.id}
-                  type="button"
-                  onClick={() => setCurrent(index)}
-                  aria-label={`Question ${index + 1}`}
-                  aria-current={current === index ? "step" : undefined}
-                  className={`flex h-10 items-center justify-center rounded-lg text-xs font-bold ${
-                    current === index ? "bg-primary-700 text-white" : isAnswered(q, answers[q.id]) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {index + 1}
-                </button>
-              ))}
-            </div>
+            {parts.map((p, i) => (
+              <div key={p.key} className="mt-3">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                  {parts.length > 1 ? `Part ${partLetter(i)} · ` : ""}
+                  {p.label}
+                </p>
+                <div className="grid grid-cols-6 gap-2 sm:grid-cols-8 lg:grid-cols-5">
+                  {p.questions.map((q) => (
+                    <button
+                      key={q.id}
+                      type="button"
+                      onClick={() => goTo(p.key, q.id)}
+                      aria-label={`Go to question ${numberOf(q.id)}`}
+                      className={`flex h-10 items-center justify-center rounded-lg text-xs font-bold ${
+                        isAnswered(q, answers[q.id]) ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-600"
+                      } ${p.key === activePart?.key ? "ring-1 ring-inset ring-primary-300" : ""}`}
+                    >
+                      {numberOf(q.id)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
             <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-500">
               <Save size={13} />
               {saveState === "saving"

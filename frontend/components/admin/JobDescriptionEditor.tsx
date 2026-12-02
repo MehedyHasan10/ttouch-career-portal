@@ -18,6 +18,7 @@ import {
   Unlink,
   RemoveFormatting,
 } from "lucide-react";
+import { useDialog } from "@/lib/dialog";
 
 type Props = {
   value: string;
@@ -30,6 +31,7 @@ export default function JobDescriptionEditor({
   onChange,
   disabled = false,
 }: Props) {
+  const dialog = useDialog();
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -144,45 +146,49 @@ export default function JobDescriptionEditor({
     },
   ];
 
-  function addLink() {
+  async function addLink() {
     if (!editor || disabled) return;
 
-    const existing = editor.getAttributes("link").href as
-      | string
-      | undefined;
+    const existing = editor.getAttributes("link").href as string | undefined;
+    // The dialog takes focus; put the selection back afterwards.
+    const { from, to } = editor.state.selection;
+    const url = await dialog.prompt({
+      title: existing ? "Edit link" : "Add a link",
+      inputLabel: "Link URL",
+      inputType: "url",
+      defaultValue: existing || "https://",
+      placeholder: "https://example.com",
+      message: "Leave it empty to remove the link.",
+      confirmLabel: "Apply",
+      validate: (value) => {
+        const trimmed = value.trim();
+        if (!trimmed) return null; // empty removes the link
+        try {
+          const parsed = new URL(trimmed);
+          return ["http:", "https:"].includes(parsed.protocol) ? null : "Use a link that starts with http:// or https://";
+        } catch {
+          return "Enter a valid link, e.g. https://example.com";
+        }
+      },
+    });
 
-    const url = window.prompt(
-      "Enter link (https://...)",
-      existing || "https://",
-    );
-
-    if (url === null) return;
-
-    const trimmed = url.trim();
-
-    if (!trimmed) {
-      editor.chain().focus().unsetLink().run();
+    if (url === null) {
+      editor.chain().focus().setTextSelection({ from, to }).run();
       return;
     }
 
-    try {
-      const parsed = new URL(trimmed);
-
-      if (!["http:", "https:"].includes(parsed.protocol)) {
-        throw new Error("Invalid link");
-      }
-
-      editor
-        .chain()
-        .focus()
-        .extendMarkRange("link")
-        .setLink({ href: parsed.toString() })
-        .run();
-    } catch {
-      window.alert(
-        "Please enter a valid http:// or https:// link.",
-      );
+    if (!url.trim()) {
+      editor.chain().focus().setTextSelection({ from, to }).extendMarkRange("link").unsetLink().run();
+      return;
     }
+
+    editor
+      .chain()
+      .focus()
+      .setTextSelection({ from, to })
+      .extendMarkRange("link")
+      .setLink({ href: new URL(url.trim()).toString() })
+      .run();
   }
 
   return (

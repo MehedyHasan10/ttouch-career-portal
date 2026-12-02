@@ -8,6 +8,7 @@ import { useSession } from "@/lib/session";
 import { dayEndIso, dayStartIso, toQuery } from "@/components/admin/usePagedList";
 import BangladeshMap, { type GeoCollection } from "@/components/admin/heatmap/BangladeshMap";
 import HeatmapApplicantsModal from "@/components/admin/heatmap/HeatmapApplicantsModal";
+import { useDialog } from "@/lib/dialog";
 
 type Stats = {
   total: number;
@@ -30,6 +31,8 @@ const STATUSES: Record<string, string> = {
   SHORTLISTED: "Shortlisted",
   EXAM_INVITED: "Exam invited",
   EXAM_COMPLETED: "Exam completed",
+  EXAM_PASSED: "Exam passed",
+  EXAM_FAILED: "Exam failed",
   INTERVIEW: "Interview",
   REJECTED: "Rejected",
   HIRED: "Hired",
@@ -43,6 +46,7 @@ const caption = "mb-1 block text-[11px] font-bold uppercase tracking-wide text-s
 const card = "rounded-2xl border border-slate-200 bg-white shadow-sm";
 
 export default function HeatmapPage() {
+  const dialog = useDialog();
   const { user, loading: sessionLoading } = useSession();
   const allowed = Boolean(user && ["ADMIN", "HR", "REVIEWER"].includes(user.role));
 
@@ -140,7 +144,12 @@ export default function HeatmapPage() {
   }
 
   async function relocate() {
-    if (!window.confirm("Recalculate the location of every application from its IP address? Use this after updating the IP data.")) return;
+    const ok = await dialog.confirm({
+      title: "Recalculate all locations?",
+      message: "Every application's location is worked out again from its IP address. Use this after updating the IP data.",
+      confirmLabel: "Recalculate",
+    });
+    if (!ok) return;
     setRelocating(true);
     try {
       const result = await post<{ processed: number; located: number }>("/admin/heatmap/relocate", {});

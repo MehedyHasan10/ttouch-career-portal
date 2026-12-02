@@ -19,7 +19,7 @@ type Role = "bg" | "tx" | "bd" | "rg" | "sh";
 const ROLES: Role[] = ["bg", "tx", "bd", "rg", "sh"];
 
 // Category hues in use; others keep Tailwind's static colours.
-const HUES = ["red", "rose", "amber", "emerald", "sky", "blue", "cyan", "indigo", "violet"] as const;
+const HUES = ["red", "rose", "amber", "emerald", "teal", "orange", "sky", "blue", "cyan", "indigo", "violet"] as const;
 
 const palette = colors as unknown as Record<string, Scale>;
 

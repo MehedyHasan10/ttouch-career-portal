@@ -28,6 +28,8 @@ const STATUS_LABELS: Record<string, string> = {
   SHORTLISTED: "Shortlisted",
   EXAM_INVITED: "Exam invited",
   EXAM_COMPLETED: "Exam completed",
+  EXAM_PASSED: "Exam passed",
+  EXAM_FAILED: "Exam failed",
   INTERVIEW: "Interview",
   REJECTED: "Rejected",
   HIRED: "Hired",

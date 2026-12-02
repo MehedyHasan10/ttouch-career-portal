@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { API, patch, mediaUrl } from "@/lib/api";
+import { API, patch, mediaUrl, request } from "@/lib/api";
 
 import { useAdminData } from "@/components/admin/useAdminData";
 
@@ -112,6 +112,17 @@ export default function Page() {
 
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
 
+  const [shiftFilter, setShiftFilter] = useState("ALL");
+
+  // Shifts candidates have chosen (for the Shift filter).
+  const [shiftOptions, setShiftOptions] = useState<{ shifts: { shift: string; count: number }[]; withoutShift: number }>({ shifts: [], withoutShift: 0 });
+
+  useEffect(() => {
+    request<{ shifts: { shift: string; count: number }[]; withoutShift: number }>("/admin/applications/shifts")
+      .then(setShiftOptions)
+      .catch(() => undefined);
+  }, []);
+
   const [fromDate, setFromDate] = useState("");
 
   const [toDate, setToDate] = useState("");
@@ -129,6 +140,8 @@ export default function Page() {
     status: statusFilter,
 
     departmentId: departmentFilter,
+
+    shift: shiftFilter,
 
     from: dayStartIso(fromDate),
 
@@ -182,7 +195,8 @@ export default function Page() {
     fromDate ||
     toDate ||
     statusFilter !== "ALL" ||
-    departmentFilter !== "ALL",
+    departmentFilter !== "ALL" ||
+    shiftFilter !== "ALL",
   );
 
   // Totals across every page of the filtered set, not just this page.
@@ -203,6 +217,8 @@ export default function Page() {
     setStatusFilter("ALL");
 
     setDepartmentFilter("ALL");
+
+    setShiftFilter("ALL");
 
     setFromDate("");
 
@@ -474,7 +490,7 @@ export default function Page() {
           </div>
 
           <div className="grid gap-4 border-b border-slate-100 bg-slate-50/70 p-5 md:grid-cols-2 md:p-7 xl:grid-cols-12">
-            <label className="block xl:col-span-4">
+            <label className="block xl:col-span-6">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Search candidates
               </span>
@@ -494,7 +510,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-2">
+            <label className="block xl:col-span-3">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Department
               </span>
@@ -521,7 +537,7 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-2">
+            <label className="block xl:col-span-3">
               <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Status
               </span>
@@ -548,7 +564,38 @@ export default function Page() {
               </span>
             </label>
 
-            <label className="block xl:col-span-2">
+            <label className="block xl:col-span-4">
+              <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Shift
+              </span>
+
+              <span className="relative block">
+                <select
+                  className={`${fieldClass} appearance-none pr-9`}
+                  value={shiftFilter}
+                  onChange={(event) => setShiftFilter(event.target.value)}
+                >
+                  <option value="ALL">All shifts</option>
+
+                  {shiftOptions.shifts.map(({ shift, count }) => (
+                    <option key={shift} value={shift}>
+                      {shift} ({count})
+                    </option>
+                  ))}
+
+                  {shiftOptions.withoutShift > 0 && (
+                    <option value="NONE">No shift selected ({shiftOptions.withoutShift})</option>
+                  )}
+                </select>
+
+                <ChevronDown
+                  size={16}
+                  className="pointer-events-none absolute right-3 top-3.5 text-slate-400"
+                />
+              </span>
+            </label>
+
+            <label className="block xl:col-span-4">
               <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <CalendarDays size={13} /> From date
               </span>
@@ -562,7 +609,7 @@ export default function Page() {
               />
             </label>
 
-            <label className="block xl:col-span-2">
+            <label className="block xl:col-span-4">
               <span className="mb-1.5 flex items-center gap-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
                 <CalendarDays size={13} /> To date
               </span>

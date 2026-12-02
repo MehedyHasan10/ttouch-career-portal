@@ -12,7 +12,7 @@ const router = Router();
 
 const viewers = [auth, roles("ADMIN", "HR", "REVIEWER")];
 
-const STATUSES = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "INTERVIEW", "REJECTED", "HIRED"] as const;
+const STATUSES = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "EXAM_PASSED", "EXAM_FAILED", "INTERVIEW", "REJECTED", "HIRED"] as const;
 const METHOD_LABELS: Record<string, string> = {
   APPLICATION_IP: "IP used to apply",
   LOGIN_IP: "Estimated from sign-in IP",

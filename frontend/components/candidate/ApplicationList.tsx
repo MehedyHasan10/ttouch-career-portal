@@ -21,7 +21,7 @@ export type CandidateApplication = {
   } | null;
 };
 
-export const IN_PROGRESS_STATUSES = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "INTERVIEW"];
+export const IN_PROGRESS_STATUSES = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "EXAM_PASSED", "INTERVIEW"];
 
 // Same colours as the admin pages.
 const statusClass = (status: string) => `ring-1 ring-inset ${statusTone(status).badge}`;

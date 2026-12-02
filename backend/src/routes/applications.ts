@@ -43,6 +43,8 @@ const STATUS_MESSAGES: Record<string, (job: string) => string> = {
   SHORTLISTED: (job) => `Good news — you have been shortlisted for ${job}.`,
   EXAM_INVITED: (job) => `You have been invited to an online exam for ${job}.`,
   EXAM_COMPLETED: (job) => `Your exam for ${job} has been received.`,
+  EXAM_PASSED: (job) => `Good news — you passed the exam for ${job}.`,
+  EXAM_FAILED: (job) => `Your exam for ${job} didn't reach the pass mark this time.`,
   INTERVIEW: (job) => `Your application for ${job} has moved to the interview stage.`,
   REJECTED: (job) => `Your application for ${job} was not selected this time.`,
   HIRED: (job) => `Congratulations! You have been selected for ${job}.`,
@@ -219,6 +221,8 @@ const APPLICATION_STATUSES = [
   "SHORTLISTED",
   "EXAM_INVITED",
   "EXAM_COMPLETED",
+  "EXAM_PASSED",
+  "EXAM_FAILED",
   "INTERVIEW",
   "REJECTED",
   "HIRED",
@@ -261,6 +265,8 @@ router.get(
     const search = querySearch(req);
     const status = queryEnum(req, "status", APPLICATION_STATUSES);
     const departmentId = queryText(req, "departmentId", 40);
+    // The chosen shift's label; "NONE" for applications without a shift.
+    const shift = queryText(req, "shift", 120);
     const createdAt = dateRange(req);
     const sort = sortParams(req, ["createdAt", "name", "status", "job"] as const, "createdAt");
 
@@ -270,6 +276,7 @@ router.get(
       ...(status ? { status } : {}),
       ...(createdAt ? { createdAt } : {}),
       ...(departmentId ? { job: { departmentId } } : {}),
+      ...(shift ? { shift: shift === "NONE" ? null : shift } : {}),
       ...(contains
         ? {
             OR: [
@@ -330,6 +337,25 @@ router.get(
   }),
 );
 
+// Every shift candidates have chosen, with how many applications each, for
+// the Applications page filter. Registered before /api/admin/applications/:id.
+router.get(
+  "/api/admin/applications/shifts",
+
+  auth,
+
+  roles("ADMIN", "HR", "REVIEWER"),
+
+  wrap(async (_req, res) => {
+    const groups = await db.application.groupBy({ by: ["shift"], _count: { _all: true } });
+    const shifts = groups
+      .filter((g) => g.shift)
+      .map((g) => ({ shift: g.shift!, count: g._count._all }))
+      .sort((a, b) => a.shift.localeCompare(b.shift));
+    res.json({ shifts, withoutShift: groups.find((g) => !g.shift)?._count._all ?? 0 });
+  }),
+);
+
 router.patch(
   "/api/admin/applications/:id",
 
@@ -349,6 +375,10 @@ router.patch(
           "EXAM_INVITED",
 
           "EXAM_COMPLETED",
+
+          "EXAM_PASSED",
+
+          "EXAM_FAILED",
 
           "INTERVIEW",
 

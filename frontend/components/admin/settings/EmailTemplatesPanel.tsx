@@ -5,6 +5,7 @@ import toast from "react-hot-toast";
 import { Eye, Loader2, RotateCcw, Save } from "lucide-react";
 import { post, request } from "@/lib/api";
 import Modal from "@/components/admin/Modal";
+import { useDialog } from "@/lib/dialog";
 
 type Template = {
   key: string;
@@ -28,6 +29,7 @@ const field =
 const VARIABLE = /\{\{\s*([a-z_]+)\s*\}\}/g;
 
 export default function EmailTemplatesPanel() {
+  const dialog = useDialog();
   const [templates, setTemplates] = useState<Template[] | null>(null);
   const [selectedKey, setSelectedKey] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -58,9 +60,19 @@ export default function EmailTemplatesPanel() {
     setDraft({ subject: template.subject, body: template.body, enabled: template.enabled });
   }
 
-  function choose(template: Template) {
+  async function choose(template: Template) {
     if (template.key === selectedKey) return;
-    if (dirty && !window.confirm("Discard your unsaved changes to this template?")) return;
+    if (
+      dirty &&
+      !(await dialog.confirm({
+        title: "Discard unsaved changes?",
+        message: "Your changes to this template haven't been saved and will be lost.",
+        confirmLabel: "Discard changes",
+        cancelLabel: "Keep editing",
+        tone: "danger",
+      }))
+    )
+      return;
     select(template);
   }
 
@@ -119,7 +131,16 @@ export default function EmailTemplatesPanel() {
   }
 
   async function reset() {
-    if (!current || !window.confirm(`Reset "${current.name}" to the default text? Your changes will be lost.`)) return;
+    if (
+      !current ||
+      !(await dialog.confirm({
+        title: "Reset to the default text?",
+        message: `"${current.name}" will go back to the original wording. Your changes will be lost.`,
+        confirmLabel: "Reset template",
+        tone: "danger",
+      }))
+    )
+      return;
     setBusy("reset");
     try {
       const updated = await post<Template>(`/admin/settings/email/templates/${current.key}/reset`, {});

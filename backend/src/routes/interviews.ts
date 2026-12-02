@@ -115,6 +115,8 @@ const APPLICATION_STATUSES = [
   "SHORTLISTED",
   "EXAM_INVITED",
   "EXAM_COMPLETED",
+  "EXAM_PASSED",
+  "EXAM_FAILED",
   "INTERVIEW",
   "REJECTED",
   "HIRED",
@@ -122,7 +124,7 @@ const APPLICATION_STATUSES = [
 
 // Statuses that move to INTERVIEW when an interview is scheduled; hired or
 // rejected applications keep their outcome.
-const BEFORE_INTERVIEW: ApplicationStatus[] = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED"];
+const BEFORE_INTERVIEW: ApplicationStatus[] = ["APPLIED", "SHORTLISTED", "EXAM_INVITED", "EXAM_COMPLETED", "EXAM_PASSED", "EXAM_FAILED"];
 
 const MAX_BATCH = 500;
 

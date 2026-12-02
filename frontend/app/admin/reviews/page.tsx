@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
 import {
@@ -8,6 +8,7 @@ import {
   CheckCheck,
   CheckCircle2,
   CircleSlash,
+  Eye,
   Loader2,
   RefreshCw,
   Save,
@@ -18,8 +19,10 @@ import {
 } from "lucide-react";
 import { patch, post, request } from "@/lib/api";
 import { sanitizeHtml } from "@/lib/sanitizeHtml";
+import { useDialog } from "@/lib/dialog";
 import { useAdminData } from "@/components/admin/useAdminData";
 import AdminGate from "@/components/admin/AdminGate";
+import Modal from "@/components/admin/Modal";
 import Pagination from "@/components/admin/Pagination";
 import ViolationReportModal from "@/components/admin/ViolationReportModal";
 import ViolationBadge from "@/components/admin/ViolationBadge";
@@ -85,30 +88,84 @@ const sentence = (text: string) => (/[.!?)]$/.test(text.trim()) ? text : `${text
 const LANGUAGES: Record<string, string> = { en: "English", bn: "Bangla", mixed: "English + Bangla", other: "Other language" };
 const SOURCES: Record<string, string> = { AI: "AI suggestion approved", MANUAL: "Set by reviewer", AUTO: "Automatic (no answer)" };
 
+/** A row of the review table (light list: no answers). */
+type Row = {
+  id: string;
+  status: "SUBMITTED" | "REVIEWED";
+  score: number | null;
+  submittedAt: string | null;
+  violationCount: number;
+  autoSubmitted: boolean;
+  submitReason: string | null;
+  user: { name: string; email: string };
+  exam: { id: string; title: string; passMark: number; questions: { type: string; marks: number }[] };
+  // Written answers still waiting for final marks.
+  _count: { answers: number };
+  ai?: { written: number; evaluated: number; inProgress: number; failed: number; noAnswer: number; notEvaluated: number };
+};
+
+type Counts = { counts: { SUBMITTED: number; REVIEWED: number } };
+
+const when = (iso: string) =>
+  new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** The written answers' AI progress for one row. */
+function AiProgress({ ai }: { ai: Row["ai"] }) {
+  if (!ai || !ai.written) return <span className="text-xs text-slate-400">No written answers</span>;
+  const answered = ai.written - ai.noAnswer;
+  return (
+    <span className="flex flex-col gap-1 text-xs font-semibold">
+      {ai.inProgress > 0 && (
+        <span className="inline-flex items-center gap-1 text-sky-700">
+          <Loader2 size={12} className="animate-spin" /> Evaluating {ai.inProgress}…
+        </span>
+      )}
+      {answered > 0 && (
+        <span className={`inline-flex items-center gap-1 ${ai.evaluated === answered ? "text-violet-700" : "text-slate-600"}`}>
+          <Sparkles size={12} /> {ai.evaluated}/{answered} evaluated
+        </span>
+      )}
+      {ai.failed > 0 && (
+        <span className="inline-flex items-center gap-1 text-rose-700">
+          <XCircle size={12} /> {ai.failed} failed
+        </span>
+      )}
+      {ai.notEvaluated > 0 && <span className="text-slate-500">{ai.notEvaluated} not evaluated</span>}
+      {answered === 0 && <span className="text-slate-500">Nothing answered</span>}
+    </span>
+  );
+}
+
 export default function Reviews() {
   const { user, loading } = useAdminData([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("ALL");
+  const [examId, setExamId] = useState("");
+  const [exams, setExams] = useState<{ id: string; title: string }[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
   const [reportId, setReportId] = useState<string | null>(null);
   const [ai, setAi] = useState<AiState | null>(null);
   const debouncedSearch = useDebouncedValue(search, 300);
-  const list = usePagedList<ReviewAttempt>("/admin/attempts", { search: debouncedSearch, status });
-  const attempts = list.items;
+  const list = usePagedList<Row, Counts>("/admin/attempts", { view: "summary", search: debouncedSearch, status, examId });
   const isAdmin = user?.role === "ADMIN";
+  const counts = list.response?.counts;
 
   useEffect(() => {
     if (!user) return;
     request<AiState>("/admin/ai/status").then(setAi).catch(() => setAi(null));
+    request<{ id: string; title: string }[]>("/admin/exams")
+      .then((all) => setExams(all.map(({ id, title }) => ({ id, title }))))
+      .catch(() => setExams([]));
   }, [user]);
 
-  // Follow evaluations in progress until they finish.
-  const evaluating = attempts.some((a) => a.answers.some(busy));
+  // Keep AI progress up to date while answers are being evaluated.
+  const evaluating = list.items.some((r) => (r.ai?.inProgress ?? 0) > 0);
   const { refresh } = list;
   useEffect(() => {
-    if (!evaluating) return;
-    const timer = window.setInterval(() => void refresh(), 4000);
+    if (!evaluating || openId) return;
+    const timer = window.setInterval(() => void refresh(), 5000);
     return () => window.clearInterval(timer);
-  }, [evaluating, refresh]);
+  }, [evaluating, openId, refresh]);
 
   return (
     <AdminGate loading={loading} user={user}>
@@ -118,8 +175,8 @@ export default function Reviews() {
             <p className="mb-2 text-xs font-bold uppercase tracking-widest text-primary-700">Recruitment Management</p>
             <h1 className="text-3xl font-bold text-slate-900">Exam Reviews</h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-500">
-              Multiple-choice answers are marked automatically. AI suggests marks for written answers; a reviewer approves or
-              changes them, then publishes the result to the candidate.
+              Multiple-choice answers are marked automatically. AI suggests marks for written answers; open a review to approve or
+              change them, then publish the result to the candidate.
             </p>
           </div>
           <button type="button" className={`${secondary} gap-2`} onClick={() => void refresh()}>
@@ -150,38 +207,149 @@ export default function Reviews() {
           </div>
         )}
 
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_220px]">
-          <input
-            aria-label="Search attempts"
-            className={input}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search candidate name, email or exam title..."
-          />
-          <select aria-label="Filter by review status" className={input} value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="ALL">All submitted exams</option>
-            <option value="SUBMITTED">Awaiting review</option>
-            <option value="REVIEWED">Published</option>
-          </select>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              { key: "SUBMITTED", label: "Awaiting review", value: counts?.SUBMITTED, icon: ShieldAlert, tone: "bg-amber-50 text-amber-700", ring: "border-amber-300 ring-2 ring-amber-100" },
+              { key: "REVIEWED", label: "Result published", value: counts?.REVIEWED, icon: CheckCircle2, tone: "bg-emerald-50 text-emerald-700", ring: "border-emerald-300 ring-2 ring-emerald-100" },
+            ] as const
+          ).map(({ key, label: title, value, icon: Icon, tone, ring }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setStatus(status === key ? "ALL" : key)}
+              className={`flex items-center justify-between rounded-2xl border bg-white p-4 text-left shadow-sm transition ${status === key ? ring : "border-slate-200 hover:border-slate-300"}`}
+            >
+              <span>
+                <span className="block text-sm text-slate-500">{title}</span>
+                <span className="mt-1 block text-2xl font-bold text-slate-900">{value ?? "–"}</span>
+              </span>
+              <span className={`rounded-xl p-3 ${tone}`}>
+                <Icon size={22} />
+              </span>
+            </button>
+          ))}
         </div>
 
-        {list.error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{list.error}</p>}
-        {!list.loading && !attempts.length && !list.error && (
-          <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            No exam attempts match these filters.
-          </p>
-        )}
-        {list.loading && !attempts.length && (
-          <p className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white p-10 text-sm text-slate-500">
-            <Loader2 size={16} className="animate-spin" /> Loading exam attempts…
-          </p>
-        )}
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="grid gap-3 border-b border-slate-100 p-4 md:grid-cols-[1fr_240px_200px]">
+            <input
+              aria-label="Search attempts"
+              className={input}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search candidate name, email or exam title..."
+            />
+            <select aria-label="Filter by exam" className={input} value={examId} onChange={(e) => setExamId(e.target.value)}>
+              <option value="">All exams</option>
+              {exams.map((e) => (
+                <option key={e.id} value={e.id}>{e.title}</option>
+              ))}
+            </select>
+            <select aria-label="Filter by review status" className={input} value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="ALL">All submitted exams</option>
+              <option value="SUBMITTED">Awaiting review</option>
+              <option value="REVIEWED">Result published</option>
+            </select>
+          </div>
 
-        {attempts.map((attempt) => (
-          <AttemptCard key={attempt.id} attempt={attempt} ai={ai} onChanged={refresh} onReport={() => setReportId(attempt.id)} />
-        ))}
+          {list.error && <p className="m-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{list.error}</p>}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className={`w-full min-w-[1080px] text-left text-sm ${list.loading && list.items.length ? "opacity-60" : ""}`}>
+              <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5">Candidate</th>
+                  <th className="px-4 py-3.5">Exam</th>
+                  <th className="px-4 py-3.5">Submitted</th>
+                  <th className="px-4 py-3.5">AI evaluation</th>
+                  <th className="px-4 py-3.5">Written approved</th>
+                  <th className="px-4 py-3.5">Violations</th>
+                  <th className="px-4 py-3.5">Score</th>
+                  <th className="px-4 py-3.5">Status</th>
+                  <th className="px-5 py-3.5 text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {list.items.map((row) => {
+                  const total = row.exam.questions.reduce((n, q) => n + q.marks, 0);
+                  const writtenCount = row.exam.questions.filter((q) => q.type === "DESCRIPTIVE").length;
+                  const pending = row._count.answers;
+                  const published = row.status === "REVIEWED";
+                  const score = row.score ?? 0;
+                  return (
+                    <tr key={row.id} className="hover:bg-slate-50/70">
+                      <td className="px-5 py-3.5">
+                        <p className="font-semibold text-slate-900">{row.user.name}</p>
+                        <p className="text-xs text-slate-500">{row.user.email}</p>
+                      </td>
+                      <td className="px-4 py-3.5 text-slate-700">{row.exam.title}</td>
+                      <td className="whitespace-nowrap px-4 py-3.5 text-slate-600">{row.submittedAt ? when(row.submittedAt) : "—"}</td>
+                      <td className="px-4 py-3.5">
+                        <AiProgress ai={row.ai} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        {writtenCount ? (
+                          <span className={`text-sm font-semibold ${pending ? "text-amber-700" : "text-emerald-700"}`}>
+                            {writtenCount - pending} / {writtenCount}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <ViolationBadge attempt={row} onOpen={() => setReportId(row.id)} />
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3.5">
+                        <span className="font-bold tabular-nums text-slate-900">
+                          {fmt(score)} / {total}
+                        </span>
+                        {published && (
+                          <span className={`block text-xs font-semibold ${score >= row.exam.passMark ? "text-emerald-700" : "text-rose-700"}`}>
+                            {score >= row.exam.passMark ? "Passed" : "Not passed"}
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                            published ? "bg-emerald-50 text-emerald-700 ring-emerald-200" : "bg-amber-50 text-amber-700 ring-amber-200"
+                          }`}
+                        >
+                          {published ? <CheckCircle2 size={13} /> : <ShieldAlert size={13} />}
+                          {published ? "Result published" : "Awaiting review"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <div className="flex justify-center">
+                          <button
+                            type="button"
+                            onClick={() => setOpenId(row.id)}
+                            title="Open review"
+                            aria-label={`Review ${row.user.name}`}
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-700 hover:bg-primary-100"
+                          >
+                            <Eye size={17} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!list.items.length && (
+              <p className="flex items-center justify-center gap-2 px-6 py-14 text-sm text-slate-500">
+                {list.loading ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" /> Loading exam attempts…
+                  </>
+                ) : (
+                  "No exam attempts match these filters."
+                )}
+              </p>
+            )}
+          </div>
           <Pagination
             page={list.page}
             pageSize={list.pageSize}
@@ -191,10 +359,69 @@ export default function Reviews() {
             loading={list.loading}
             label="exam attempts"
           />
-        </div>
+        </section>
       </div>
+      {openId && (
+        <ReviewModal attemptId={openId} ai={ai} onClose={() => setOpenId(null)} onChanged={() => void refresh()} onReport={setReportId} />
+      )}
       {reportId && <ViolationReportModal attemptId={reportId} onClose={() => setReportId(null)} />}
     </AdminGate>
+  );
+}
+
+/** One attempt's full review (AI suggestions, approvals, publishing) in a window. */
+function ReviewModal({
+  attemptId,
+  ai,
+  onClose,
+  onChanged,
+  onReport,
+}: {
+  attemptId: string;
+  ai: AiState | null;
+  onClose: () => void;
+  onChanged: () => void;
+  onReport: (id: string) => void;
+}) {
+  const [attempt, setAttempt] = useState<ReviewAttempt | null>(null);
+  const [error, setError] = useState("");
+  const load = useCallback(async () => {
+    try {
+      setAttempt(await request<ReviewAttempt>(`/admin/attempts/${attemptId}`));
+    } catch (e) {
+      setError(errorText(e));
+    }
+  }, [attemptId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Follow evaluations in progress until they finish.
+  const evaluating = Boolean(attempt?.answers.some(busy));
+  useEffect(() => {
+    if (!evaluating) return;
+    const timer = window.setInterval(() => void load(), 4000);
+    return () => window.clearInterval(timer);
+  }, [evaluating, load]);
+
+  const changed = async () => {
+    await load();
+    onChanged();
+  };
+
+  return (
+    <Modal size="xl" title="Exam review" onClose={onClose}>
+      {error ? (
+        <p className="m-6 rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{error}</p>
+      ) : !attempt ? (
+        <p className="flex items-center justify-center gap-2 p-12 text-sm text-slate-500">
+          <Loader2 size={16} className="animate-spin" /> Loading review…
+        </p>
+      ) : (
+        <AttemptCard attempt={attempt} ai={ai} onChanged={changed} onReport={() => onReport(attempt.id)} embedded />
+      )}
+    </Modal>
   );
 }
 
@@ -203,13 +430,17 @@ function AttemptCard({
   ai,
   onChanged,
   onReport,
+  embedded = false,
 }: {
   attempt: ReviewAttempt;
   ai: AiState | null;
   onChanged: () => Promise<void>;
   onReport: () => void;
+  // Inside the review window: no card border of its own.
+  embedded?: boolean;
 }) {
   const [working, setWorking] = useState("");
+  const dialog = useDialog();
   const mcq = attempt.answers.filter((a) => a.question.type === "MCQ");
   const written = attempt.answers.filter((a) => a.question.type === "DESCRIPTIVE");
   const questions = attempt.exam.questions ?? [];
@@ -240,7 +471,10 @@ function AttemptCard({
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white shadow-sm" aria-label={`${attempt.user.name} — ${attempt.exam.title}`}>
+    <section
+      className={embedded ? "bg-white" : "rounded-2xl border border-slate-200 bg-white shadow-sm"}
+      aria-label={`${attempt.user.name} — ${attempt.exam.title}`}
+    >
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-100 p-5 md:p-6">
         <div className="min-w-0">
           <h2 className="text-lg font-bold text-slate-900">
@@ -306,8 +540,21 @@ function AttemptCard({
             type="button"
             disabled={published || !allApproved || Boolean(working)}
             title={published ? "Already published" : allApproved ? "Publish the final result to the candidate" : "Approve the marks of every written answer first"}
-            onClick={() => {
-              if (!confirm(`Publish ${attempt.user.name}'s result (${fmt(finalScore)} / ${fmt(totalMarks)})? The candidate will be notified.`)) return;
+            onClick={async () => {
+              const ok = await dialog.confirm({
+                title: "Publish this result?",
+                message: (
+                  <>
+                    <strong className="text-slate-900">{attempt.user.name}</strong> scored{" "}
+                    <strong className="text-slate-900">
+                      {fmt(finalScore)} / {fmt(totalMarks)}
+                    </strong>
+                    . The candidate will be notified by email and in the portal.
+                  </>
+                ),
+                confirmLabel: "Publish result",
+              });
+              if (!ok) return;
               void run("publish", () => post(`/admin/attempts/${attempt.id}/finalize`, { notes: "Reviewed" }), "Result published");
             }}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 text-xs font-semibold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"

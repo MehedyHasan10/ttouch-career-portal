@@ -15,6 +15,9 @@ const WIDTHS = {
  * sticky header. Escape or the backdrop closes it (unless `locked`, e.g.
  * while a send is in progress); the page behind doesn't scroll.
  */
+// Open windows, newest last: Escape closes only the top one.
+const openModals: symbol[] = [];
+
 export default function Modal({
   title,
   subtitle,
@@ -38,13 +41,16 @@ export default function Modal({
   lockedRef.current = locked;
 
   useEffect(() => {
+    const me = Symbol("modal");
+    openModals.push(me);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !lockedRef.current) close.current();
+      if (e.key === "Escape" && !lockedRef.current && openModals[openModals.length - 1] === me) close.current();
     };
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
+      openModals.splice(openModals.indexOf(me), 1);
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };

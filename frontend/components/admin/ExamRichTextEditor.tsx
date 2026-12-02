@@ -14,6 +14,7 @@ import {
   Undo2,
   Redo2,
 } from "lucide-react";
+import { useDialog } from "@/lib/dialog";
 
 type Props = {
   value: string;
@@ -26,6 +27,7 @@ export default function ExamRichTextEditor({
   onChange,
   placeholder = "Write your content...",
 }: Props) {
+  const dialog = useDialog();
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -57,35 +59,49 @@ export default function ExamRichTextEditor({
     }
   }, [editor, value]);
 
-  const addLink = () => {
+  const addLink = async () => {
     if (!editor) return;
 
     const current = editor.getAttributes("link").href || "";
-    const url = window.prompt("Enter a link URL", current);
+    // The dialog takes focus; put the selection back afterwards.
+    const { from, to } = editor.state.selection;
+    const url = await dialog.prompt({
+      title: current ? "Edit link" : "Add a link",
+      inputLabel: "Link URL",
+      inputType: "url",
+      defaultValue: current || "https://",
+      placeholder: "https://example.com",
+      message: "Leave it empty to remove the link.",
+      confirmLabel: "Apply",
+      validate: (value) => {
+        const trimmed = value.trim();
+        if (!trimmed) return null; // empty removes the link
+        try {
+          const parsed = new URL(trimmed);
+          return ["http:", "https:"].includes(parsed.protocol) ? null : "Use a link that starts with http:// or https://";
+        } catch {
+          return "Enter a valid link, e.g. https://example.com";
+        }
+      },
+    });
 
-    if (url === null) return;
-
-    if (!url.trim()) {
-      editor.chain().focus().unsetLink().run();
+    if (url === null) {
+      editor.chain().focus().setTextSelection({ from, to }).run();
       return;
     }
 
-    try {
-      const parsed = new URL(url.trim());
-
-      if (!["https:", "http:"].includes(parsed.protocol)) {
-        throw new Error("Invalid link");
-      }
-
-      editor
-        .chain()
-        .focus()
-        .extendMarkRange("link")
-        .setLink({ href: parsed.toString() })
-        .run();
-    } catch {
-      window.alert("Please enter a valid http or https URL.");
+    if (!url.trim()) {
+      editor.chain().focus().setTextSelection({ from, to }).extendMarkRange("link").unsetLink().run();
+      return;
     }
+
+    editor
+      .chain()
+      .focus()
+      .setTextSelection({ from, to })
+      .extendMarkRange("link")
+      .setLink({ href: new URL(url.trim()).toString() })
+      .run();
   };
 
   const items = [

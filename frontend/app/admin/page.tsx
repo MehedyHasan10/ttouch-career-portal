@@ -42,6 +42,8 @@ const PIPELINE = [
   { status: "SHORTLISTED", label: "Shortlisted", color: "bg-indigo-500" },
   { status: "EXAM_INVITED", label: "Exam invited", color: "bg-violet-500" },
   { status: "EXAM_COMPLETED", label: "Exam completed", color: "bg-sky-500" },
+  { status: "EXAM_PASSED", label: "Exam passed", color: "bg-teal-500" },
+  { status: "EXAM_FAILED", label: "Exam failed", color: "bg-orange-500" },
   { status: "INTERVIEW", label: "Interview", color: "bg-amber-500" },
   { status: "HIRED", label: "Hired", color: "bg-emerald-500" },
   { status: "REJECTED", label: "Rejected", color: "bg-rose-400" },

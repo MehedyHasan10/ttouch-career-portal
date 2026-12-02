@@ -7,6 +7,8 @@ export const applicationStatuses = [
   "SHORTLISTED",
   "EXAM_INVITED",
   "EXAM_COMPLETED",
+  "EXAM_PASSED",
+  "EXAM_FAILED",
   "INTERVIEW",
   "REJECTED",
   "HIRED",
